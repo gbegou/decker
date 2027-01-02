@@ -110,15 +110,8 @@ the others is told (`Delta::blank`), and their picture comes when they are looke
 
 ### Pictures on the pages
 
-The web view of Linux drops the thin lines of a photo or a plot drawn far smaller than it is. `Call::Look` therefore says
-also how many pixels of the screen a point of the page takes (`scale`, zoom and dense screens included), and the session
-sends each page with its photos and plots made for that (`ShownSize` in `decker-session/src/view.rs`, which uses
-`decker-typeset/src/small.rs` as the [views of slides](stage.md) do). The `scale` goes up by doubling
-(`pictureScale` in `ui/src/slides/width.ts`): most steps of the zoom ask nothing. When it changes, the pages with
-pictures are sent again as they are looked at, and the one before stays until then. What is sent for a key, the strips
-of an echo, is made for the same size.
-
-A PDF, a print and an export never see these pictures: they are made from the document and its files.
+The photos and the plots in a page are made for the zoom and the screen, and a PDF has those of the folder: see
+[Pictures made for the size they are shown at](small-pictures.md). One that is replaced on the disk shows at once.
 
 How long all this takes, and how to measure it: [speed](../speed.md).
 

@@ -12,7 +12,6 @@ import { CallFailed, type Backend } from "../backend/backend";
 import { browserKeyboard } from "../commands/keyboard";
 import { messageOf } from "../diagnosis/lines";
 import { InOrder } from "../document/order";
-import type { MacroEvent } from "../wire/MacroEvent";
 import type { PdfChecked } from "../document/pdf";
 import { Unsent } from "../document/unsent";
 import { VersionCalls } from "../document/versions";
@@ -44,6 +43,7 @@ import type { SourceForm } from "../wire/SourceForm";
 import type { SourceView } from "../wire/SourceView";
 import type { Spelled } from "../wire/Spelled";
 import { say } from "../words/words";
+import { RunningMacro, type MacroNow } from "./runningMacro.svelte";
 
 /**
  * Makes a call that opens a session, or attaches to one, and gives its answer to `made`, with
@@ -229,28 +229,22 @@ export abstract class OpenFile {
     return reply.type === "PdfCheck" ? reply.value : null;
   }
 
+  /** The macro that runs on it, and a save that waits for its end. */
+  private readonly running = new RunningMacro(() => void this.saveNow());
+
   /** The macro that runs on it, by its name, and whether it asks the person something; `null` when none does. */
-  macro = $state.raw<{ name: string; asks: boolean } | null>(null);
+  get macro(): MacroNow | null {
+    return this.running.now;
+  }
+
   /** Whether the person asked to save while a macro runs: it is done when the macro ends. */
-  saveWaits = $state(false);
+  get saveWaits(): boolean {
+    return this.running.saveWaits;
+  }
 
   /** Saves, now or when the macro that runs has ended: what it did so far may still be taken back. */
   save(): void {
-    if (this.macro) this.saveWaits = true;
-    else void this.saveNow();
-  }
-
-  /** Follows the macro that runs. Once it has ended, whichever way, what the person asked to save is saved. */
-  private followMacro(event: MacroEvent): void {
-    if (event.type === "Started") this.macro = { name: event.value.name, asks: false };
-    else if (event.type === "Asks" && this.macro) this.macro = { ...this.macro, asks: true };
-    else if (event.type === "Output" && this.macro?.asks) this.macro = { ...this.macro, asks: false };
-    else if (event.type === "Finished") {
-      this.macro = null;
-      const waits = this.saveWaits;
-      this.saveWaits = false;
-      if (waits) void this.saveNow();
-    }
+    this.running.save();
   }
 
   /** Saves, and gives whether the file holds the work now. */
@@ -579,7 +573,7 @@ export abstract class OpenFile {
         this.heard(false);
         break;
       case "Macro":
-        this.followMacro(event.value);
+        this.running.follow(event.value);
         break;
       case "Outside":
         this.outside = event.value;

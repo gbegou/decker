@@ -21,7 +21,8 @@ import { Closing } from "$ui/backend/closing";
 import type { HandedFiles } from "$ui/backend/handed";
 import { isAlone } from "$ui/panels/documents";
 import { Pushes } from "$ui/backend/pushes";
-import { DOCUMENT_FILE, exportFilter, exportTitle, fileFilter, libraryFilter, folderFilter, withExtension } from "$ui/backend/files";
+import { DOCUMENT_FILE, fileFilter, libraryFilter, folderFilter, withExtension } from "$ui/backend/files";
+import { PICTURE_ENDINGS } from "$ui/slides/pictures";
 import { say } from "$ui/words/words";
 
 export class TauriBackend implements Backend {
@@ -150,7 +151,7 @@ export class TauriBackend implements Backend {
 
   async choosePicture(): Promise<string | null> {
     // The kinds of pictures the typesetter reads.
-    const pictures = fileFilter("file.pictures", "png", "jpg", "jpeg", "gif", "webp", "svg", "pdf");
+    const pictures = fileFilter("file.pictures", ...PICTURE_ENDINGS);
     return this.boxes.open({ title: say("file.choosePicture"), filters: [pictures] });
   }
 
@@ -163,12 +164,8 @@ export class TauriBackend implements Backend {
     return this.boxes.open({ title: say("file.chooseLibrary"), filters: [libraryFilter(kind)] });
   }
 
-  async chooseTarget(proposed: string, title = exportTitle(proposed)): Promise<string | null> {
-    // A file of a known format (PDF, Word) has its filter and its ending; a name without
-    // one is that of a folder.
-    const { filters, extension } = exportFilter(proposed);
-    const path = await this.boxes.save(title, proposed, filters);
-    return path && extension ? withExtension(path, extension) : path;
+  chooseTarget(proposed: string, title?: string): Promise<string | null> {
+    return this.boxes.saveExport(proposed, title);
   }
 
   async openAddress(address: string): Promise<void> {

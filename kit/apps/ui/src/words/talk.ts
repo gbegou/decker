@@ -11,6 +11,7 @@ export const talk = {
   "talk.failed": error("Could not open the file. {why}"),
   "talk.blocked": error("The browser blocked the decker Talk window. Allow pop-up windows for this page, then try again."),
   "talk.noSlides": error("No slides to present: they are all drafts or for the handout only. In decker Stage, leave Show in empty for a slide."),
+  "talk.notDrawn": error("This slide could not be drawn. The audience does not see it."),
   "talk.place": status("Slide {number} of {count}"),
   "talk.click": status("click {click} of {clicks}"),
   "talk.typed": status("Go to slide {digits}… (Enter)"),

@@ -18,7 +18,7 @@ import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { FileBoxes } from "$ui/backend/boxes";
 import { audienceAddress, type Windows } from "./windows";
-import { exportFilter, exportTitle, fileFilter, folderFilter, withExtension } from "$ui/backend/files";
+import { fileFilter, folderFilter } from "$ui/backend/files";
 import { inPlace } from "$ui/backend/aside";
 import type { HandedFiles } from "$ui/backend/handed";
 import { Pushes } from "$ui/backend/pushes";
@@ -111,11 +111,8 @@ export class TauriBackend implements Backend {
     return null;
   }
 
-  async chooseTarget(proposed: string, title = exportTitle(proposed)): Promise<string | null> {
-    // The file of the diagnostics is all Talk writes where the person says.
-    const { filters, extension } = exportFilter(proposed);
-    const path = await this.boxes.save(title, proposed, filters);
-    return path && extension ? withExtension(path, extension) : path;
+  chooseTarget(proposed: string, title?: string): Promise<string | null> {
+    return this.boxes.saveExport(proposed, title);
   }
 
   openExported(path: string, show: boolean): Promise<void> {

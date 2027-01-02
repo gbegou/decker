@@ -64,6 +64,8 @@
   /** The time now, moved on four times a second for the clock and the timer. */
   let now = $state(Date.now());
   const ticking = setInterval(() => (now = Date.now()), 250);
+  /** Whether the slide shown could be drawn. When not, the slide before is still seen, here and by the audience. */
+  let drawn = $state(true);
   /** Whether the mouse moved over the slide lately: the toolbar of the pen shows. */
   let awake = $state(false);
   let sleeping: ReturnType<typeof setTimeout> | undefined;
@@ -107,6 +109,9 @@
     {#if talk.frozen}
       <span class="badge frozen" data-frozen-shown>{say("talk.frozen")}</span>
     {/if}
+    {#if !drawn}
+      <span class="not-drawn" role="alert" data-not-drawn>{say("talk.notDrawn")}</span>
+    {/if}
     {@render status?.()}
     {#if wrong}<span class="wrong"><DebugMark diagnosis={wrong} /></span>{/if}
     </div>
@@ -119,7 +124,7 @@
 
   <div class="middle">
     <section class="current" aria-label={say("talk.now")} onpointermove={stirred}>
-      <TalkScreen name="current" {deck} moment={talk.moment} strokes={talk.strokes} pointer={talk.shownPointer}>
+      <TalkScreen name="current" {deck} moment={talk.moment} strokes={talk.strokes} pointer={talk.shownPointer} ondrawn={(is) => (drawn = is)}>
         {#snippet over()}
           <InkInput {talk} links={deck.links(talk.moment?.slide ?? null)} onlink={follow} />
         {/snippet}
@@ -220,6 +225,9 @@
   .frozen {
     background: var(--accent-fill);
     color: var(--accent-ink);
+  }
+  .not-drawn {
+    color: var(--error);
   }
   .time {
     font-size: var(--text-large);

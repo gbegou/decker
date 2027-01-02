@@ -200,13 +200,14 @@ export async function until(check, what = "the expected state", patience = 20000
  * Holds back what the host answers to the windows of a browser context opened from now on: a busy
  * computer, or a slide with a large photo. Gives the windows in the order they connected, each with
  * `hold`, a function to replace: it is given a call and its rank among those of its type (from 1),
- * and may give a promise, which its answer waits for. `change` may change an answer before it goes on.
+ * and may give a promise, which its answer waits for. `change` may change an answer before it goes on; the one
+ * given here is that of every window, from its first answer.
  * An answer held does not hold the others, as in the desktop app, where pictures are asked aside.
  */
-export async function heldWindows(context) {
+export async function heldWindows(context, change = (_call, reply) => reply) {
   const windows = [];
   await context.routeWebSocket(/.*/, (route) => {
-    const own = { hold: () => undefined, change: (_call, reply) => reply };
+    const own = { hold: () => undefined, change };
     windows.push(own);
     const server = route.connectToServer();
     /** The calls that wait for their answer, by number, each with its rank. */

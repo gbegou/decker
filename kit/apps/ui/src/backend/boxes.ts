@@ -6,7 +6,7 @@
 // - one that reads does the same, but for the second time: it opens where the person found the last file of that sort;
 // - with no document, both open on the folder used last, in any window of the app.
 
-import { folderOf, type FileFilter } from "./files";
+import { exportFilter, exportTitle, folderOf, withExtension, type FileFilter } from "./files";
 
 /** What a box of the system is told. */
 interface BoxOptions {
@@ -79,6 +79,16 @@ export class FileBoxes {
     const path = await this.system.save({ title, defaultPath: folder ? inFolder(folder, proposed) : proposed, ...(filters ? { filters } : {}) });
     if (path) this.storage.setItem(USED, folderOf(path));
     return path;
+  }
+
+  /**
+   * Asks where to write an export, under a proposed name. A file of a known format (PDF, Word) gets its filter and its
+   * ending, which a person may have left out; a name without an ending is that of a folder.
+   */
+  async saveExport(proposed: string, title = exportTitle(proposed)): Promise<string | null> {
+    const { filters, extension } = exportFilter(proposed);
+    const path = await this.save(title, proposed, filters);
+    return path && extension ? withExtension(path, extension) : path;
   }
 
   private async read(options: ReadOptions, multiple: boolean): Promise<string[]> {

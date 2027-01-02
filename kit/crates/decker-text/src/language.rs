@@ -138,29 +138,42 @@ pub fn apostrophes<'t>(text: &'t str, before: Option<char>, after: Option<char>,
         return Cow::Borrowed(text);
     }
     let is_dutch = matches!(code(tag).as_str(), "nl" | "af" | "fy");
+    // The character after the text is put at the end, so that `at + 1` can be looked at for the last mark too.
     let letters: Vec<char> = text.chars().chain(after).collect();
-    let is_word = |letter: Option<&char>| letter.is_some_and(|letter| letter.is_alphanumeric());
-    let is_apostrophe = |at: usize| {
-        let last = if at == 0 { before.as_ref() } else { letters.get(at - 1) };
-        let Some(next) = letters.get(at + 1) else { return false };
-        if is_word(last) {
-            // After a digit and before another it is a sign of measure: 5'30.
-            return next.is_alphabetic() || last.is_some_and(|last| last.is_alphabetic()) && next.is_numeric();
+    let printed = text.chars().enumerate().map(|(at, letter)| {
+        let last = if at == 0 { before } else { Some(letters[at - 1]) };
+        let is_apostrophe = letter == '\'' && is_apostrophe(last, &letters[at + 1..], is_dutch);
+        if is_apostrophe {
+            APOSTROPHE
+        } else {
+            letter
         }
-        let word = letters[at + 1..].iter().take_while(|letter| letter.is_alphanumeric()).count();
-        let end = letters.get(at + 1 + word);
-        let is_quoted = end == Some(&'\'') && !is_word(letters.get(at + 2 + word));
-        let is_cut = is_dutch && word == 1 && CUT_IN_DUTCH.contains(next) && end.is_none_or(|end| !is_mark(*end));
-        (next.is_numeric() && !is_quoted) || is_cut
-    };
-    let printed = text.chars().enumerate();
-    Cow::Owned(
-        printed.map(|(at, letter)| if letter == '\'' && is_apostrophe(at) { APOSTROPHE } else { letter }).collect(),
-    )
+    });
+    Cow::Owned(printed.collect())
 }
 
-/// Whether a letter alone before it is a quotation, `'s'`, or the end of a sentence, and not a Dutch word cut short.
-fn is_mark(letter: char) -> bool {
+/// Whether a `'` is an apostrophe: see [`apostrophes`]. `last` is the character before it, `rest` all that follow.
+fn is_apostrophe(last: Option<char>, rest: &[char], is_dutch: bool) -> bool {
+    let Some(next) = rest.first().copied() else { return false };
+    match last.filter(|last| last.is_alphanumeric()) {
+        // Inside a word: `l'eau`, `80's`, `R'2`. Between two digits it is a sign of measure: 5'30.
+        Some(last) => next.is_alphabetic() || last.is_alphabetic() && next.is_numeric(),
+        // At the start of a word.
+        None => {
+            let length = rest.iter().take_while(|letter| letter.is_alphanumeric()).count();
+            let (end, beyond) = (rest.get(length).copied(), rest.get(length + 1).copied());
+            // `'1984'`, where the second mark is not in a word itself, as it is in `'90's`.
+            let is_quoted = end == Some('\'') && !beyond.is_some_and(char::is_alphanumeric);
+            let is_year = next.is_numeric() && !is_quoted;
+            let is_cut = length == 1 && CUT_IN_DUTCH.contains(&next) && !end.is_some_and(ends_a_quotation);
+            is_year || is_dutch && is_cut
+        }
+    }
+}
+
+/// Whether this, after a letter alone, tells a quotation (`'s'`) or the end of a sentence, and not a Dutch word cut
+/// short (`'s avonds`).
+fn ends_a_quotation(letter: char) -> bool {
     matches!(letter, '\'' | '"' | '.' | ',' | ';' | ':' | '!' | '?' | ')')
 }
 

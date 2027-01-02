@@ -8,23 +8,29 @@
 //!
 //! A companion that cannot be read never stops the document from opening: the trouble is
 //! a [`Diagnostic`], and the document is shown without it.
+//!
+//! This file says what is kept and what the typesetter is given of it; `companions/reading.rs` reads the files and
+//! says what is wrong in them.
 
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use decker_doc::{Diagnostic, Document, Place, Printed, Prints, ValuesOf};
 use decker_layout::ListOrder;
-use decker_science::bib::{bib_keys, style_needs_words, BibSource};
-use decker_science::notations::{flat_name, Problem, NOTATIONS_FILE};
+use decker_science::bib::style_needs_words;
 use decker_science::values::{Wrong, VALUES_FILE};
 use decker_science::{BibFile, NotationSet, Values};
 use decker_slides::Presentation;
-use decker_typeset::{
-    readable_bib, Earlier, Engine, Files, FilesRead, Mended, Options, UserTemplate, DEFINITIONS_FILE,
-};
+use decker_typeset::{Earlier, Engine, Files, FilesRead, Options, UserTemplate};
 
 use crate::copied::CopyOf;
 use crate::folder::Folder;
+
+mod reading;
+#[cfg(test)]
+mod tests;
+
+pub(crate) use reading::UNREAD_HINT;
 
 /// One bibliography file of a document.
 #[derive(Debug, Clone)]
@@ -39,7 +45,7 @@ pub struct Bibliography {
     /// it: then a mended copy (see [`decker_typeset::readable_bib`]).
     text: String,
     /// The text for the citation styles that leave out the school of a thesis and the edition of a book (see
-    /// [`BibSource::in_words`]), when it is another one.
+    /// [`decker_science::bib::BibSource::in_words`]), when it is another one.
     in_words: Option<String>,
     /// Whether `text` is a mended copy.
     mended: bool,
@@ -91,87 +97,7 @@ pub struct Companions {
     read: Arc<FilesRead>,
 }
 
-/// What to do about something decker does not know in a file.
-pub(crate) const UNREAD_HINT: &str = "It's kept in the file and changes nothing on the pages. Check how it is spelled.";
-
-/// Says that git left two versions of some lines in a file, if it did.
-fn two_versions(name: &str, text: &str) -> Option<Diagnostic> {
-    let lines = decker_doc::format::two_versions(text);
-    let first = *lines.first()?;
-    let place = Place::File { name: name.to_string(), line: Some(first) };
-    let places = lines.len();
-    let message = format!(
-        "{name}: git left two versions of the same lines in {places} place{}.",
-        if places == 1 { "" } else { "s" }
-    );
-    let hint = "Open the file in a text editor. In each place keep one version, and delete the lines with \
-                <<<<<<<, ======= and >>>>>>>.";
-    Some(Diagnostic::error("git.two_versions", place, message).with_hint(hint))
-}
-
 impl Companions {
-    /// Reads the notations of a folder. This comes first when a document is opened: the
-    /// names of the acronyms are needed to read the text.
-    pub fn of(folder: &Folder) -> Companions {
-        let mut companions = Companions::default();
-        companions.read_notations(folder);
-        companions
-    }
-
-    /// Reads the files of the folder that formulas use again: the notations, the named values
-    /// (`values.toml`), and the Typst definitions (`definitions.typ`).
-    pub fn read_notations(&mut self, folder: &Folder) {
-        self.reads += 1;
-        self.notations_said.clear();
-        self.read_values(folder);
-        self.definitions = None;
-        match std::fs::read_to_string(folder.path().join(DEFINITIONS_FILE)) {
-            Ok(text) => {
-                self.notations_said.extend(two_versions(DEFINITIONS_FILE, &text));
-                self.definitions = Some(text);
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(error) => {
-                let place = Place::File { name: DEFINITIONS_FILE.to_string(), line: None };
-                let said =
-                    Diagnostic::error("definitions.unreadable", place, decker_disk::refused(DEFINITIONS_FILE, &error));
-                self.notations_said.push(said.with_hint("The document is shown without its definitions."));
-            }
-        }
-        self.mended = None;
-        let notations = folder.read_beside(NOTATIONS_FILE).ok().flatten().unwrap_or_default();
-        self.notations_said.extend(two_versions(NOTATIONS_FILE, &notations));
-        self.notations = match NotationSet::load_sound(folder.path()) {
-            Ok(found) => found.map(|(set, wrong)| {
-                self.say_broken(folder, &set, wrong);
-                set
-            }),
-            Err(error) => {
-                let place = Place::File { name: NOTATIONS_FILE.to_string(), line: None };
-                self.notations_said.push(
-                    Diagnostic::error("notations.unreadable", place, error.to_string())
-                        .with_hint("The document is shown without its notations."),
-                );
-                None
-            }
-        };
-        let unread = self.notations.iter().flat_map(NotationSet::unread);
-        self.notations_said.extend(unread.map(|(field, of)| {
-            let place = Place::File { name: NOTATIONS_FILE.to_string(), line: None };
-            let whose = match of.as_slice() {
-                [] => String::new(),
-                [one] => format!(" of {one}"),
-                [one, others @ ..] => format!(" of {one} and {} more", others.len()),
-            };
-            Diagnostic::warning(
-                "notations.unknown_field",
-                place,
-                format!("{NOTATIONS_FILE}: decker doesn't know the field `{field}`{whose}."),
-            )
-            .with_hint(UNREAD_HINT)
-        }));
-    }
-
     /// The values another file of the folder prints, with what is wrong there. It says only what is not as in
     /// `values.toml`.
     ///
@@ -206,131 +132,6 @@ impl Companions {
         match wrong.iter().find(|one| !one.is_unknown_field) {
             Some(one) => Err(format!("{file}: could not read the value {:?}: {}.", one.name, one.message)),
             None => Ok(Arc::new(values)),
-        }
-    }
-
-    /// Reads the named values, and says what is wrong in their file.
-    fn read_values(&mut self, folder: &Folder) {
-        self.values = Arc::default();
-        let place = |line| Place::File { name: VALUES_FILE.to_string(), line };
-        let unreadable = |why: String| {
-            Diagnostic::error("values.unreadable", place(None), format!("Could not read {VALUES_FILE}: {why}."))
-                .with_hint("The formulas are shown without their values.")
-        };
-        let text = match folder.read_beside(VALUES_FILE) {
-            Ok(None) => return,
-            Ok(Some(text)) => text,
-            Err(error) => return self.notations_said.push(unreadable(error.to_string())),
-        };
-        self.notations_said.extend(two_versions(VALUES_FILE, &text));
-        let (values, wrong) = match Values::parse(&text) {
-            Ok(read) => read,
-            Err(why) => return self.notations_said.push(unreadable(why)),
-        };
-        self.values = Arc::new(values);
-        for one in wrong {
-            let whose = if one.name.is_empty() { String::new() } else { format!(" of {}", one.name) };
-            self.notations_said.push(if one.is_unknown_field {
-                let message = format!("{VALUES_FILE}: decker doesn't know the field `{}`{whose}.", one.message);
-                Diagnostic::warning("values.unknown_field", place(line_of(&text, &one.name)), message)
-                    .with_hint(UNREAD_HINT)
-            } else {
-                let value = if one.name.is_empty() { "the values".into() } else { format!("the value {:?}", one.name) };
-                let message = format!("Could not read {value}: {}.", one.message);
-                Diagnostic::error("values.entry", place(line_of(&text, &one.name)), message)
-                    .with_hint("The document is shown without it. The other values stay.")
-            });
-        }
-    }
-
-    /// Says which entries of the notations are left out, being `wrong` in the file, and which are shown as
-    /// plain words because Typst cannot read them.
-    fn say_broken(&mut self, folder: &Folder, set: &NotationSet, wrong: Vec<Problem>) {
-        let text = folder.read_beside(NOTATIONS_FILE).ok().flatten().unwrap_or_default();
-        let mut say = |name: &str, message: String, hint: &str| {
-            let place = Place::File { name: NOTATIONS_FILE.to_string(), line: line_of(&text, name) };
-            self.notations_said.push(Diagnostic::error("notations.entry", place, message).with_hint(hint));
-        };
-        for problem in wrong {
-            let message = format!("Could not read {}: {}.", problem.place, problem.message);
-            say(problem.place.name(), message, "The document is shown without it. The other notations stay.");
-        }
-        let Some((mended, broken)) = decker_typeset::readable_notations(set) else { return };
-        for one in broken {
-            let hint = if one.is_definition {
-                "Its name is printed instead. The other notations stay."
-            } else {
-                "Its text is printed as it is typed."
-            };
-            say(&one.name, format!("Could not typeset the notation {:?}: {}.", one.name, one.message), hint);
-        }
-        self.mended = Some(mended);
-    }
-
-    /// Reads the bibliography files a document names (`names` is
-    /// [`decker_doc::Metadata::bibliography`]). Called when a document is opened, and
-    /// again when the list or a file changes.
-    pub fn read_bibliography(&mut self, folder: &Folder, names: &[String]) {
-        self.reads += 1;
-        self.bibliography.clear();
-        self.bibliography_said.clear();
-        let mut keys = BTreeSet::new();
-        for name in names {
-            let place = || Place::File { name: name.clone(), line: None };
-            // `read_beside` refuses a name that leads out of the folder: a document that
-            // came from someone else cannot make decker read other files of the person's.
-            let read = match folder.read_beside(name) {
-                Ok(Some(text)) => Ok(text),
-                Ok(None) => Err("it is not in the document folder".to_string()),
-                Err(crate::folder::FolderError::Io { source, .. }) => Err(decker_disk::why(name, &source)),
-                Err(error) => Err(error.to_string()),
-            };
-            let text = match read {
-                Ok(text) => text,
-                Err(why) => {
-                    let message = format!("Could not read the bibliography file {name}: {why}.");
-                    self.bibliography_said.push(Diagnostic::error("bibliography.unreadable", place(), message));
-                    continue;
-                }
-            };
-            self.bibliography_said.extend(two_versions(name, &text));
-            // Typst refuses a key given twice, in one file or in two, and prints the commands of titles.
-            let mut given = text.clone();
-            if !is_hayagriva(name) {
-                let mut source = BibSource::parse(&text);
-                for key in source.for_typst(&mut keys) {
-                    let message = format!("{name}: the key {key} is given twice. Citations use its first entry.");
-                    self.bibliography_said.push(
-                        Diagnostic::warning("bibliography.twice", place(), message)
-                            .with_hint("Give the other entry a key of its own."),
-                    );
-                }
-                let volumes = source.volumes_not_printed();
-                if !volumes.is_empty() {
-                    let named: Vec<String> = volumes.iter().map(|(key, volume)| format!("{key} ({volume})")).collect();
-                    let message =
-                        format!("{name}: the PDF does not print a volume that is not a number: {}.", named.join(", "));
-                    self.bibliography_said.push(Diagnostic::warning("bibliography.volume", place(), message));
-                }
-                given = source.text();
-            }
-            let mended =
-                if is_hayagriva(name) { Mended { text: given, changes: vec![] } } else { readable_bib(&given) };
-            for change in &mended.changes {
-                self.bibliography_said.push(
-                    Diagnostic::note("bibliography.mended", place(), format!("{name}: {change}."))
-                        .with_hint("The file is not changed."),
-                );
-            }
-            let in_words = if is_hayagriva(name) { None } else { BibSource::parse(&mended.text).in_words() };
-            self.bibliography.push(Bibliography {
-                name: name.clone(),
-                file: BibFile::parse(&text),
-                keys: bib_keys(&text).into_iter().collect(),
-                in_words: in_words.map(|source| source.text()),
-                mended: mended.text != text,
-                text: mended.text,
-            });
         }
     }
 
@@ -498,117 +299,4 @@ pub(crate) fn read_template(folder: &Folder, name: &str) -> Option<UserTemplate>
     let plain = std::path::Path::new(name).components().count() == 1 && !name.contains("..");
     let text = plain.then(|| std::fs::read_to_string(folder.path().join(name)).ok()).flatten()?;
     Some(UserTemplate { file: name.to_string(), text })
-}
-
-/// The line where an entry of the notation file starts, by its name: that of `[notations.speed]`.
-fn line_of(text: &str, name: &str) -> Option<usize> {
-    let starts = |line: &str| {
-        // The name of a mistake is in one word: `blqspeed` for `[notations.blq.speed]`.
-        let key = line.trim().strip_prefix('[')?.split(']').next()?.split_once('.')?.1;
-        Some(flat_name(key.trim()) == flat_name(name))
-    };
-    text.lines().position(|line| starts(line) == Some(true)).map(|at| at + 1)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use decker_doc::Severity;
-
-    /// A folder with files in it, removed when the value is dropped.
-    fn folder(files: &[(&str, &str)]) -> (tempfile::TempDir, Folder) {
-        let place = tempfile::tempdir().expect("a folder to write in");
-        for (name, text) in files {
-            std::fs::write(place.path().join(name), text).expect("the file is written");
-        }
-        let folder = Folder::at(place.path());
-        (place, folder)
-    }
-
-    #[test]
-    fn a_folder_without_companions_has_nothing_to_say() {
-        let (_place, folder) = folder(&[]);
-        let companions = Companions::of(&folder);
-        assert!(companions.notations.is_none() && companions.acronyms().is_empty());
-        assert_eq!(companions.diagnostics().count(), 0);
-    }
-
-    #[test]
-    fn notations_that_cannot_be_read_are_a_diagnostic_and_not_an_error() {
-        let (_place, folder) = folder(&[(NOTATIONS_FILE, "this is not = [ toml")]);
-        let companions = Companions::of(&folder);
-        assert!(companions.notations.is_none());
-        let said: Vec<&Diagnostic> = companions.diagnostics().collect();
-        assert_eq!((said.len(), said[0].code, said[0].severity), (1, "notations.unreadable", Severity::Error));
-    }
-
-    #[test]
-    fn a_file_in_which_git_left_two_versions_is_named_with_the_line() {
-        let two =
-            "@book{a, title = {A}}\n<<<<<<< HEAD\n@book{b, title = {B}}\n=======\n@book{b, title = {C}}\n>>>>>>> ben\n";
-        let (_place, folder) = folder(&[("refs.bib", two)]);
-        let mut companions = Companions::of(&folder);
-        companions.read_bibliography(&folder, &["refs.bib".to_string()]);
-        let said = companions.diagnostics().find(|one| one.code == "git.two_versions").expect("said");
-        assert_eq!(
-            (said.severity, &said.place),
-            (Severity::Error, &Place::File { name: "refs.bib".into(), line: Some(2) })
-        );
-    }
-
-    #[test]
-    fn a_notation_that_is_wrong_is_named_with_its_line_and_the_others_stay() {
-        let file =
-            "[notations.speed]\nsymbol = 'u'\n[notations.u2]\nsymbol = 'v'\n[notations.odd]\nsymbol = 'nosuch'\n";
-        let (_place, folder) = folder(&[(NOTATIONS_FILE, file)]);
-        let companions = Companions::of(&folder);
-        let names = |set: &NotationSet| set.notations.iter().map(|one| one.name.clone()).collect::<Vec<_>>();
-        assert_eq!(companions.notations.as_ref().map(names), Some(vec!["speed".into(), "odd".into()]));
-        let line = |one: &Diagnostic| match &one.place {
-            Place::File { line, .. } => *line,
-            _ => None,
-        };
-        let said: Vec<_> = companions.diagnostics().map(|one| (one.code, line(one))).collect();
-        assert_eq!(said, [("notations.entry", Some(3)), ("notations.entry", Some(5))]);
-        // The window shows the file's own text; the pages, the name.
-        assert_eq!(companions.notations.as_ref().expect("read").notations[1].symbol.0[0].1.typst, "nosuch");
-        assert!(companions.options("en").notations.is_some_and(|module| module.contains("$\"odd\"$")));
-    }
-
-    #[test]
-    fn a_key_given_twice_names_the_first_entry_and_is_said_with_the_file() {
-        let first = "@book{a, title = {The $\\alpha$ tides}}\n@book{a, title = {Other}}\n";
-        let (_place, folder) = folder(&[("one.bib", first), ("two.bib", "@book{a, title = {Third}}\n")]);
-        let mut companions = Companions::of(&folder);
-        companions.read_bibliography(&folder, &["one.bib".into(), "two.bib".into()]);
-        let said: Vec<&Diagnostic> = companions.diagnostics().collect();
-        assert_eq!(said.iter().map(|one| one.code).collect::<Vec<_>>(), ["bibliography.twice"; 2]);
-        assert!(said[1].message.starts_with("two.bib: the key a is given twice"), "{}", said[1].message);
-        assert!(companions.bibliography[0].text.contains("$α$"), "{}", companions.bibliography[0].text);
-        assert!(!companions.bibliography[0].text.contains("Other"));
-        assert!(!companions.bibliography[1].text.contains("Third"));
-    }
-
-    #[test]
-    fn the_entries_of_a_bibliography_can_be_cited_and_a_missing_file_is_said() {
-        let (_place, folder) = folder(&[("references.bib", "@book{knuth1984, title = {The TeXbook}, year = 1984}")]);
-        let mut companions = Companions::of(&folder);
-        companions.read_bibliography(&folder, &["references.bib".into(), "lost.bib".into()]);
-        assert!(companions.options("en").entries.contains("knuth1984"));
-        assert_eq!(companions.bibliography[0].file.entries().count(), 1);
-        let codes: Vec<&str> = companions.diagnostics().map(|one| one.code).collect();
-        assert_eq!(codes, ["bibliography.unreadable"]);
-    }
-
-    #[test]
-    fn a_bibliography_typst_refuses_is_mended_for_it_and_the_change_is_noted() {
-        let (_place, folder) = folder(&[("r.bib", "@article{a, title = {T}, year = {March 2020}}")]);
-        let mut companions = Companions::of(&folder);
-        companions.read_bibliography(&folder, &["r.bib".into()]);
-        let said: Vec<&Diagnostic> = companions.diagnostics().collect();
-        assert_eq!((said.len(), said[0].code, said[0].severity), (1, "bibliography.mended", Severity::Note));
-        assert!(companions.bibliography[0].mended);
-        // The entries are those of the file: the mended copy is for Typst alone.
-        assert_eq!(companions.bibliography[0].file.entry("a").and_then(|entry| entry.get("year")), Some("March 2020"));
-    }
 }

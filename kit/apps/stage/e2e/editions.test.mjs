@@ -141,7 +141,7 @@ test("the talk and the handout are exported at once, each in its file", async ()
   await page.close();
 });
 
-test("an edition added is named at once, however late the presentation gives it back", async () => {
+test("an edition added is named at once, without waiting for the session", async () => {
   const { page } = await rig.open(1, (made) => lateMessages(made, '"type":"SlideDelta"'));
   const [first] = await slides(page);
   await page.locator(`[data-slide-item="${first}"]`).click();

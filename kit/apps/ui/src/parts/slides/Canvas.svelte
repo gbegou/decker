@@ -46,9 +46,9 @@
   import { afterClick, chosenElements, editedElement, nextElement, nothingIn, oneChosen } from "../../slides/selection";
   import { providedColors } from "../../slides/colors";
   import { SNAPPING, type Snapping } from "../../slides/snap";
-  import { caretOf, frameOf, underlines } from "../../slides/spelling";
   import type { SlideSource } from "../../slides/source";
   import { emptyPlaceholder, enteredBy, nextPress, startOfBlank, startOfTyping, typable as typableElement, typingIn, type Press } from "../../slides/typing";
+  import { wordMarks } from "../../slides/wordMarks.svelte";
   import { say } from "../../words/words";
   import LayeredSlide from "./LayeredSlide.svelte";
   import Overlay from "./Overlay.svelte";
@@ -115,52 +115,8 @@
   /** The caret and the selected letters, when they are of the element typed in. */
   const text = $derived(source.text !== null && source.text.element === editing ? source.text : null);
 
-  /**
-   * The wavy lines under the misspelled words of the slide shown, each with the frame of its
-   * element. None while spelling is off, or for a layout being edited.
-   */
-  const squiggles = $derived.by(() => {
-    const spell = source.spell;
-    if (!spell?.on || source.design) return [];
-    const mine = spell.squiggles.filter((squiggle) => squiggle.slide === source.slide);
-    const lines = underlines(mine, caretOf(source.selection));
-    return lines.flatMap((line) => {
-      const frame = frameOf(source.frames, line.element);
-      return frame ? [{ line, frame }] : [];
-    });
-  });
-
-  // Where the misspelled words of the slide shown are on its page is asked a moment after the
-  // page changed, never for each key; nothing is asked when the slide has no such word.
-  $effect(() => {
-    const spell = source.spell;
-    const rank = source.rank;
-    void source.revision;
-    if (!spell?.on || source.design || rank == null || source.slide === null) return;
-    if (!spell.words.has(source.slide)) return;
-    const timer = setTimeout(() => void spell.refresh(rank), 120);
-    return () => clearTimeout(timer);
-  });
-
-  /** The boxes behind what the find bar found on the slide shown, each with the frame of its element. */
-  const finds = $derived.by(() => {
-    if (!source.found || source.design) return [];
-    const mine = source.found.finds.filter((find) => find.slide === source.slide);
-    return underlines(mine, null).flatMap((line) => {
-      const frame = frameOf(source.frames, line.element);
-      return frame ? [{ line, frame }] : [];
-    });
-  });
-
-  // Where they are is asked like the misspelled words.
-  $effect(() => {
-    const found = source.found;
-    const rank = source.rank;
-    void source.revision;
-    if (!found?.query || source.design || rank == null) return;
-    const timer = setTimeout(() => void found.refresh(rank), 60);
-    return () => clearTimeout(timer);
-  });
+  /** What is drawn under the words of the slide shown: the spelling's wavy lines, the boxes of the find bar. */
+  const words = wordMarks(() => source);
 
   /** The hidden field that receives the keys and the letters while a text is typed. */
   let field: TypingField | undefined = $state();
@@ -538,8 +494,8 @@
         edited={editedFrame}
         {text}
         blinking={focused}
-        {squiggles}
-        {finds}
+        squiggles={words.squiggles}
+        finds={words.finds}
         grid={snapping.grid}
         {places}
       />

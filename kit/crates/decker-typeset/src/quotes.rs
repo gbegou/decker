@@ -34,51 +34,71 @@ pub fn with_printed_quotes<'t>(text: &'t Text, language: &str) -> Cow<'t, Text> 
     if !text.inlines().iter().any(|inline| has_marks(&inline.kind)) {
         return Cow::Borrowed(text);
     }
-    let straight = Smart::Auto;
-    let (mut quoter, mut before) = (SmartQuoter::new(), None);
-    let mut inlines = Vec::with_capacity(text.inlines().len());
     let words = |rank: usize| Some(text.inlines().get(rank)?.as_run()?.text.as_str());
+    let mut marks = Marks { quoter: SmartQuoter::new(), before: None };
+    let mut inlines = Vec::with_capacity(text.inlines().len());
     for (rank, (inline, own)) in text.inlines().iter().zip(text.languages()).enumerate() {
         let mut inline = inline.clone();
-        let removed = inline.revision.as_ref().is_some_and(|revision| revision.change == Change::Deleted);
-        // What a tracked change removes opens and closes nothing for what stays.
-        let (kept, last) = (quoter.clone(), before);
+        let is_removed = inline.revision.as_ref().is_some_and(|revision| revision.change == Change::Deleted);
+        let kept = marks.clone();
         match &mut inline.kind {
+            InlineKind::Run(run) if run.style.code => marks.pass(&run.text),
             InlineKind::Run(run) => {
+                let language = own.unwrap_or(language);
+                // A word can be cut in two runs, one of them in bold: an apostrophe is known from both.
                 let last = rank.checked_sub(1).and_then(words).and_then(|words| words.chars().next_back());
                 let next = words(rank + 1).and_then(|words| words.chars().next());
-                let typed = match run.style.code {
-                    true => Cow::Borrowed(run.text.as_str()),
-                    false => apostrophes(&run.text, last, next, own.unwrap_or(language)),
-                };
-                let (language, region) = split_tag(own.unwrap_or(language)).unwrap_or_else(|| ("en".into(), None));
-                let language = language.parse().unwrap_or(Lang::ENGLISH);
-                let region = region.and_then(|region| region.parse::<Region>().ok());
-                let quotes = SmartQuotes::get(&straight, language, region, false);
-                let mut printed = String::with_capacity(run.text.len());
-                for letter in typed.chars() {
-                    let start = printed.len();
-                    if matches!(letter, '"' | '\'') && !run.style.code {
-                        printed.push_str(quoter.quote(before, &quotes, letter == '"'));
-                    } else {
-                        printed.push(letter);
-                    }
-                    let last = printed[start..].chars().rfind(|letter| !is_default_ignorable(*letter));
-                    before = last.or(before);
-                }
-                run.text = printed;
+                let typed = apostrophes(&run.text, last, next, language);
+                run.text = marks.printed(&typed, language);
             }
             // They print nothing in the line, or a small sign above it.
             InlineKind::Note(_) | InlineKind::IndexMark(_) => {}
-            InlineKind::LineBreak => before = Some('\n'),
-            _ => before = Some(ATOM),
+            InlineKind::LineBreak => marks.before = Some('\n'),
+            _ => marks.before = Some(ATOM),
         }
-        if removed {
-            (quoter, before) = (kept, last);
+        // What a tracked change removes opens and closes nothing for what stays.
+        if is_removed {
+            marks = kept;
         }
         inlines.push(inline);
     }
     Cow::Owned(Text::from_inlines(inlines))
+}
+
+/// Where the reading of a text is: what the next mark is chosen from.
+#[derive(Debug, Clone)]
+struct Marks {
+    /// The quotations open so far, as Typst counts them.
+    quoter: SmartQuoter,
+    /// The last character that prints something; `None` at the start of the text.
+    before: Option<char>,
+}
+
+impl Marks {
+    /// Words with the marks their language prints, which go after all that was read so far.
+    fn printed(&mut self, words: &str, language: &str) -> String {
+        let (language, region) = split_tag(language).unwrap_or_else(|| ("en".into(), None));
+        let language = language.parse().unwrap_or(Lang::ENGLISH);
+        let region = region.and_then(|region| region.parse::<Region>().ok());
+        let quotes = SmartQuotes::get(&Smart::Auto, language, region, false);
+        let mut printed = String::with_capacity(words.len());
+        for letter in words.chars() {
+            let start = printed.len();
+            if matches!(letter, '"' | '\'') {
+                printed.push_str(self.quoter.quote(self.before, &quotes, letter == '"'));
+            } else {
+                printed.push(letter);
+            }
+            self.pass(&printed[start..]);
+        }
+        printed
+    }
+
+    /// Goes past words that are printed as they are.
+    fn pass(&mut self, words: &str) {
+        let last = words.chars().rfind(|letter| !is_default_ignorable(*letter));
+        self.before = last.or(self.before);
+    }
 }
 
 /// The same for a text without styles, such as the name of a theorem.

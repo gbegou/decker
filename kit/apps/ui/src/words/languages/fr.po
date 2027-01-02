@@ -9218,6 +9218,12 @@ msgctxt "talk.noSlides"
 msgid "No slides to present: they are all drafts or for the handout only. In decker Stage, leave Show in empty for a slide."
 msgstr "Aucune diapositive à projeter : elles sont toutes des brouillons ou réservées au polycopié. Dans decker Stage, laissez vide le champ Afficher dans d’une diapositive."
 
+#. error
+#: talk
+msgctxt "talk.notDrawn"
+msgid "This slide could not be drawn. The audience does not see it."
+msgstr "Cette diapositive n’a pas pu être dessinée. Le public ne la voit pas."
+
 #. status
 #: talk
 msgctxt "talk.place"
@@ -18991,30 +18997,6 @@ msgid "{names} are in {VALUES_FILE}, and nothing uses them."
 msgstr "{names} sont dans {VALUES_FILE}, et rien ne les utilise."
 
 #: decker-session/src/companions.rs
-msgid "It's kept in the file and changes nothing on the pages. Check how it is spelled."
-msgstr "Il est gardé dans le fichier et ne change rien sur les pages. Vérifiez son orthographe."
-
-#: decker-session/src/companions.rs
-msgid "{name}: git left two versions of the same lines in {places} place{1}."
-msgstr "{name} : git a laissé deux versions des mêmes lignes (endroits : {places})."
-
-#: decker-session/src/companions.rs
-msgid "Open the file in a text editor. In each place keep one version, and delete the lines with <<<<<<<, ======= and >>>>>>>."
-msgstr "Ouvrez le fichier dans un éditeur de texte. À chaque endroit, gardez une version, et supprimez les lignes avec <<<<<<<, ======= et >>>>>>>."
-
-#: decker-session/src/companions.rs
-msgid "The document is shown without its definitions."
-msgstr "Le document est affiché sans ses définitions."
-
-#: decker-session/src/companions.rs
-msgid "The document is shown without its notations."
-msgstr "Le document est affiché sans ses notations."
-
-#: decker-session/src/companions.rs
-msgid "{NOTATIONS_FILE}: decker doesn't know the field `{field}`{whose}."
-msgstr "{NOTATIONS_FILE} : decker ne connaît pas le champ `{field}`{whose}."
-
-#: decker-session/src/companions.rs
 msgid "{file} is not in the document folder."
 msgstr "{file} n’est pas dans le dossier du document."
 
@@ -19027,76 +19009,100 @@ msgid "{file}: could not read the value {1}: {2}."
 msgstr "{file} : impossible de lire la valeur {1} : {2}."
 
 #: decker-session/src/companions.rs
-msgid "Could not read {VALUES_FILE}: {why}."
-msgstr "Impossible de lire {VALUES_FILE} : {why}."
-
-#: decker-session/src/companions.rs
-msgid "The formulas are shown without their values."
-msgstr "Les formules sont affichées sans leurs valeurs."
-
-#: decker-session/src/companions.rs
-msgid "{VALUES_FILE}: decker doesn't know the field `{1}`{whose}."
-msgstr "{VALUES_FILE} : decker ne connaît pas le champ `{1}`{whose}."
-
-#: decker-session/src/companions.rs
-msgid "Could not read {value}: {1}."
-msgstr "Impossible de lire {value} : {1}."
-
-#: decker-session/src/companions.rs
-msgid "The document is shown without it. The other values stay."
-msgstr "Le document est affiché sans elle. Les autres valeurs restent."
-
-#: decker-session/src/companions.rs
-msgid "Could not read {1}: {2}."
-msgstr "Impossible de lire {1} : {2}."
-
-#: decker-session/src/companions.rs
-msgid "The document is shown without it. The other notations stay."
-msgstr "Le document est affiché sans elle. Les autres notations restent."
-
-#: decker-session/src/companions.rs
-msgid "Its name is printed instead. The other notations stay."
-msgstr "Son nom est imprimé à la place. Les autres notations restent."
-
-#: decker-session/src/companions.rs
-msgid "Its text is printed as it is typed."
-msgstr "Son texte est imprimé tel qu’il est tapé."
-
-#: decker-session/src/companions.rs
-msgid "Could not typeset the notation {1}: {2}."
-msgstr "Impossible de composer la notation {1} : {2}."
-
-#: decker-session/src/companions.rs
-msgid "it is not in the document folder"
-msgstr "il n’est pas dans le dossier du document"
-
-#: decker-session/src/companions.rs
-msgid "Could not read the bibliography file {name}: {why}."
-msgstr "Impossible de lire le fichier de bibliographie {name} : {why}."
-
-#: decker-session/src/companions.rs
-msgid "{name}: the key {key} is given twice. Citations use its first entry."
-msgstr "{name} : la clé {key} est donnée deux fois. Les citations utilisent sa première entrée."
-
-#: decker-session/src/companions.rs
-msgid "Give the other entry a key of its own."
-msgstr "Donnez à l’autre entrée sa propre clé."
-
-#: decker-session/src/companions.rs
-msgid "{name}: the PDF does not print a volume that is not a number: {1}."
-msgstr "{name} : le PDF n’imprime pas un volume qui n’est pas un nombre : {1}."
-
-#: decker-session/src/companions.rs
-msgid "The file is not changed."
-msgstr "Le fichier n’est pas modifié."
-
-#: decker-session/src/companions.rs
 msgid "Could not read the Typst template {name}."
 msgstr "Impossible de lire le modèle Typst {name}."
 
 #: decker-session/src/companions.rs
 msgid "The document is typeset with the layout settings instead."
 msgstr "Le document est composé avec les réglages de mise en page à la place."
+
+#: decker-session/src/companions/reading.rs
+msgid "{name}: git left two versions of the same lines in {places} place{1}."
+msgstr "{name} : git a laissé deux versions des mêmes lignes (endroits : {places})."
+
+#: decker-session/src/companions/reading.rs
+msgid "Open the file in a text editor. In each place keep one version, and delete the lines with <<<<<<<, ======= and >>>>>>>."
+msgstr "Ouvrez le fichier dans un éditeur de texte. À chaque endroit, gardez une version, et supprimez les lignes avec <<<<<<<, ======= et >>>>>>>."
+
+#: decker-session/src/companions/reading.rs
+msgid "The document is shown without its definitions."
+msgstr "Le document est affiché sans ses définitions."
+
+#: decker-session/src/companions/reading.rs
+msgid "The document is shown without its notations."
+msgstr "Le document est affiché sans ses notations."
+
+#: decker-session/src/companions/reading.rs
+msgid "{NOTATIONS_FILE}: decker doesn't know the field `{field}`{whose}."
+msgstr "{NOTATIONS_FILE} : decker ne connaît pas le champ `{field}`{whose}."
+
+#: decker-session/src/companions/reading.rs
+msgid "Could not read {VALUES_FILE}: {why}."
+msgstr "Impossible de lire {VALUES_FILE} : {why}."
+
+#: decker-session/src/companions/reading.rs
+msgid "The formulas are shown without their values."
+msgstr "Les formules sont affichées sans leurs valeurs."
+
+#: decker-session/src/companions/reading.rs
+msgid "{VALUES_FILE}: decker doesn't know the field `{1}`{whose}."
+msgstr "{VALUES_FILE} : decker ne connaît pas le champ `{1}`{whose}."
+
+#: decker-session/src/companions/reading.rs
+msgid "Could not read {value}: {1}."
+msgstr "Impossible de lire {value} : {1}."
+
+#: decker-session/src/companions/reading.rs
+msgid "The document is shown without it. The other values stay."
+msgstr "Le document est affiché sans elle. Les autres valeurs restent."
+
+#: decker-session/src/companions/reading.rs
+msgid "Could not read {1}: {2}."
+msgstr "Impossible de lire {1} : {2}."
+
+#: decker-session/src/companions/reading.rs
+msgid "The document is shown without it. The other notations stay."
+msgstr "Le document est affiché sans elle. Les autres notations restent."
+
+#: decker-session/src/companions/reading.rs
+msgid "Its name is printed instead. The other notations stay."
+msgstr "Son nom est imprimé à la place. Les autres notations restent."
+
+#: decker-session/src/companions/reading.rs
+msgid "Its text is printed as it is typed."
+msgstr "Son texte est imprimé tel qu’il est tapé."
+
+#: decker-session/src/companions/reading.rs
+msgid "Could not typeset the notation {1}: {2}."
+msgstr "Impossible de composer la notation {1} : {2}."
+
+#: decker-session/src/companions/reading.rs
+msgid "it is not in the document folder"
+msgstr "il n’est pas dans le dossier du document"
+
+#: decker-session/src/companions/reading.rs
+msgid "Could not read the bibliography file {name}: {why}."
+msgstr "Impossible de lire le fichier de bibliographie {name} : {why}."
+
+#: decker-session/src/companions/reading.rs
+msgid "The file is not changed."
+msgstr "Le fichier n’est pas modifié."
+
+#: decker-session/src/companions/reading.rs
+msgid "{name}: the key {key} is given twice. Citations use its first entry."
+msgstr "{name} : la clé {key} est donnée deux fois. Les citations utilisent sa première entrée."
+
+#: decker-session/src/companions/reading.rs
+msgid "Give the other entry a key of its own."
+msgstr "Donnez à l’autre entrée sa propre clé."
+
+#: decker-session/src/companions/reading.rs
+msgid "{name}: the PDF does not print a volume that is not a number: {1}."
+msgstr "{name} : le PDF n’imprime pas un volume qui n’est pas un nombre : {1}."
+
+#: decker-session/src/companions/reading.rs
+msgid "It's kept in the file and changes nothing on the pages. Check how it is spelled."
+msgstr "Il est gardé dans le fichier et ne change rien sur les pages. Vérifiez son orthographe."
 
 #: decker-session/src/folder.rs
 msgid "{path} already holds a document. Choose another folder."
