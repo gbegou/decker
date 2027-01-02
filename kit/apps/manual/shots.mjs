@@ -10,7 +10,9 @@
 // something the app no longer does, and both are to be looked at.
 //
 // Pictures are taken at two pixels a point and written with a palette of 256 colors, which
-// makes them about three times smaller and shows no difference on screens of the apps.
+// makes them about three times smaller. The colors are chosen to be near every color there is
+// (MAXCOVERAGE), and then set to those most seen (kmeans): the usual way counts pixels only, and
+// gave a small thing in a color of its own, such as the ball of a pendulum, a color of the text.
 
 import { execFileSync, spawn } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -249,14 +251,16 @@ const pictures = {
   "write-figure": async (rig) => {
     const page = await rig.open("write", await rig.copy("pendulum"));
     await goTo(page, "Measurements");
-    await page.mouse.move(700, 500);
-    await page.mouse.wheel(0, 500);
     await settle(page);
     // A click on the drawing of the pendulum selects the figure whole.
     const sheet = await page.locator(".sheet img").first().boundingBox();
     await page.mouse.click(sheet.x + sheet.width * 0.5, sheet.y + sheet.height * 0.73);
     await settle(page);
     if ((await page.getByLabel("Alt text").count()) === 0) throw new Error("no figure under the click");
+    // The title is at the very top of the window: a little lower, it is read whole.
+    await page.mouse.move(700, 500);
+    await page.mouse.wheel(0, -80);
+    await settle(page);
     return page;
   },
   "write-table": async (rig) => {
@@ -769,7 +773,7 @@ for (const [name, steps] of chosen) {
     await writeFile(file, await page.screenshot({ clip }));
     execFileSync("python3", [
       "-c",
-      "import sys; from PIL import Image; f = sys.argv[1]; Image.open(f).convert('RGB').quantize(256, dither=Image.Dither.NONE).save(f, optimize=True)",
+      "import sys; from PIL import Image; f = sys.argv[1]; Image.open(f).convert('RGB').quantize(256, method=Image.Quantize.MAXCOVERAGE, kmeans=1, dither=Image.Dither.NONE).save(f, optimize=True)",
       file,
     ]);
     // What the server goes on doing for every window (a recording) is stopped.

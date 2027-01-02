@@ -41,6 +41,7 @@
   import { centerOf, contains, hitAt, hitInside, rotated } from "../../slides/geometry";
   import { canvasAction } from "../../slides/keys";
   import { SlideImages } from "../../slides/pages";
+  import { pictureWidth } from "../../slides/width";
   import { isPicture, placePicture } from "../../slides/pictures";
   import { afterClick, chosenElements, editedElement, nextElement, nothingIn, oneChosen } from "../../slides/selection";
   import { providedColors } from "../../slides/colors";
@@ -58,6 +59,8 @@
     source: SlideSource;
     /** 1 fits the slide in the space there is; 2 shows it twice as large. */
     zoom: number;
+    /** Tells the width to ask the pictures of the slide for (slides/width.ts). */
+    wide?: number;
     /** Called to open the menu of a word being typed in (right click, menu key): where, in pixels of the window. */
     oncontext?: (x: number, y: number) => void;
     /** Called to open the menu of the elements selected, or of the empty slide: where. */
@@ -73,7 +76,7 @@
     /** The placeholders of the layout being edited, outlined with their names. */
     places?: { name: string; rect: Rect }[];
   }
-  let { source, zoom, oncontext, onmenu, onleave, over, marks, snapping = SNAPPING, places = [] }: Props = $props();
+  let { source, zoom, oncontext, onmenu, onleave, over, marks, snapping = SNAPPING, places = [], wide = $bindable(0) }: Props = $props();
 
   /** The room around the slide, in pixels. */
   const MARGIN = 32;
@@ -98,6 +101,11 @@
   const scale = $derived(
     Math.max(0.05, Math.min((areaWidth - 2 * MARGIN) / size.width, (areaHeight - 2 * MARGIN) / size.height)) * zoom,
   );
+  /** The page drawn, its pictures as large as the canvas shows them. */
+  const page = $derived(source.pageAt?.(pictureWidth(size.width * scale)) ?? source.page);
+  $effect(() => {
+    wide = pictureWidth(size.width * scale);
+  });
   const chosen = $derived(chosenElements(source.selection));
   /** The frames of the elements chosen. */
   const chosenFrames = $derived(source.frames.filter((frame) => chosen.includes(frame.element)));
@@ -513,8 +521,8 @@
     >
       {#if source.drawn}
         <LayeredSlide slide={source.drawn.slide} held={source.drawn.held} click={source.drawn.click} {scale} plays={!stillness} />
-      {:else if source.page}
-        <img src={images.of(pageKey, source.page)} alt="" draggable="false" decoding="sync" />
+      {:else if page}
+        <img src={images.of(pageKey, page)} alt="" draggable="false" decoding="sync" />
       {/if}
       <Overlay
         {size}

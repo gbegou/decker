@@ -12,6 +12,10 @@ import type { Reply } from "../wire/Reply";
 import type { SlidesOverview } from "../wire/SlidesOverview";
 import type { OpenPresentation } from "./open.svelte";
 import { say } from "../words/words";
+import { pictureWidth } from "./width";
+
+/** About how wide a slide of the picker is, in pixels of the page (SlidePicker.svelte: 190 or a little more). */
+const PICKED = 210;
 
 /** Whether something did not come along, that the person should know of. */
 export function incomplete(carried: Carried): boolean {
@@ -57,7 +61,7 @@ export class Reuse {
     const path = await this.other();
     if (!path) return;
     this.reading = path;
-    const reply = await this.ask({ type: "SlidesOverview", value: { path } });
+    const reply = await this.ask({ type: "SlidesOverview", value: { path, width: pictureWidth(PICKED) } });
     this.reading = null;
     if (reply?.type === "SlidesOverview") this.picker = { path, overview: reply.value };
   }

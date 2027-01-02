@@ -13,6 +13,7 @@
   import type { OpenPresentation } from "../../slides/open.svelte";
   import { SlideImages } from "../../slides/pages";
   import { changesInWords, headInWords, looksOther, slidesUsing } from "../../slides/designProposal";
+  import { pictureWidth } from "../../slides/width";
   import { aboutInWords, commentedNow, headline, selectionOn, slideOf } from "../../slides/review";
   import type { CommentId } from "../../wire/CommentId";
   import type { Message } from "../../wire/Message";
@@ -51,6 +52,8 @@
   const images = new SlideImages();
   onDestroy(() => images.clear());
 
+  /** How wide the panel is taken for before it is drawn, in pixels. */
+  const PANEL = 300;
   /** How many slides are tried for one that a change of the design or of the title block makes look different. */
   const TRIED = 6;
 
@@ -75,11 +78,13 @@
       for (const proposal of wanted) {
         if (proposal.what.type === "Remove" || proposal.what.type === "Move") continue;
         for (const slide of untrack(() => shownOn(proposal))) {
-          const reply = await backend.call({ type: "SlidesProposed", value: { session, slide } });
-          if (!current) return;
+          const width = untrack(() => pictureWidth(panel?.clientWidth || PANEL));
+          const reply = await backend.call({ type: "SlidesProposed", value: { session, slide, width } });
           if (reply.type !== "SlidesPage" || !reply.value) continue;
-          const now = untrack(() => presentation.pages.get(slide));
-          const other = now === undefined || looksOther(now.svg, reply.value.page.svg);
+          // The slide as it is, for a view of the same width: the two are compared letter by letter.
+          const now = await presentation.pageFor(slide, width);
+          if (!current) return;
+          const other = now === null || looksOther(now.svg, reply.value.page.svg);
           // Nothing to see is said by no picture; a design has one all the same, to know it by.
           if (other || (proposal.what.type !== "Head" && !(proposal.id in found))) found[proposal.id] = reply.value;
           if (other) break;

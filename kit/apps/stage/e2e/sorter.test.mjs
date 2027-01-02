@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { isSmall } from "../../ui/e2e/pictures.mjs";
+import { isFitted } from "../../ui/e2e/pictures.mjs";
 import { png } from "../../ui/smoke/person.mjs";
 import { start, until } from "./harness.mjs";
 
@@ -100,16 +100,41 @@ test("the strip follows the slide shown", async () => {
   await page.close();
 });
 
-test("a picture is small in the list, in a slide that changes too", async () => {
+test("a picture is made for its size in the list, in a slide that changes too", async () => {
   const { page, folder } = await rig.open();
   const third = (await count(page, 3))[2];
-  // The picture is another now: the page that shows it is sent again.
+  // The picture is another now: the page that shows it is sent again at the next change.
   await writeFile(join(folder, "tank.png"), png(1600, 1000));
   const thumbnails = page.locator("[data-slide-item] .thumb img");
-  await until(() => isSmall(thumbnails.nth(2)), "a small picture in the list");
   await rightClick(page, third);
   await page.locator("[data-slide-menu] [data-command=duplicateSlide]").click();
   await count(page, 4);
-  await until(() => isSmall(thumbnails.nth(3)), "a small picture of the copy");
+  await until(() => isFitted(thumbnails.nth(3)), "a small picture of the copy");
+  await until(() => isFitted(thumbnails.nth(2)), "a small picture in the list");
+  await page.close();
+});
+
+test("on a dense screen, the canvas has pictures for its size at each zoom, and so has the slide at a click", async () => {
+  const steps = 'mask = "rounded"\n\n[[slides.elements.steps]]\nopacity = 0.0\n\n[[slides.elements.steps]]\nat = 1\nopacity = 1.0\n';
+  const { page } = await rig.open(
+    2,
+    (_, folder) => writeFile(join(folder, "tank.png"), png(3000, 1875)),
+    (toml) => toml.replace('mask = "rounded"\nradius = 0.1\n', steps),
+  );
+  await page.locator(`[data-slide-item="${(await count(page, 3))[2]}"]`).click();
+  const canvas = page.locator(".sheet[data-slide] > img");
+  const fitted = (image) => isFitted(image).catch(() => false);
+  await until(() => fitted(canvas), "a picture made for the canvas");
+  await page.locator("[data-view-click='1']").click();
+  /** Whether the layer with the picture has it for its size: the others have none to read. */
+  const layered = async () => {
+    for (const image of await page.locator(".sheet [data-layers] img").all()) if (await fitted(image)) return true;
+    return false;
+  };
+  await until(layered, "a picture made for the slide at a click");
+  for (let press = 0; press < 3; press += 1) await page.locator("[data-command=zoomIn]").first().click();
+  await until(layered, "a larger one once zoomed in");
+  await page.locator("[data-view-click=all]").click();
+  await until(() => fitted(canvas), "a larger one on the canvas");
   await page.close();
 });

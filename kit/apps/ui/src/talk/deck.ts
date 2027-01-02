@@ -62,12 +62,13 @@ export interface Deck {
   /** Every moment of the talk, in order. */
   readonly moments: Moment[];
   /**
-   * The picture of a slide at a click (or of a page); `null` when there is none such. With a
-   * width, for a view that many pixels wide (see slides/width.ts); without, whole.
+   * The picture of a slide at a click (or of a page), for a view `width` pixels wide (see
+   * slides/width.ts); `null` when there is none such. What the talk comes to next is then asked
+   * too, for the same view: it is there when it is wanted.
    */
-  present(slide: SlideId, click: number, width?: number): Promise<PageView | null>;
+  present(slide: SlideId, click: number, width: number): Promise<PageView | null>;
   /** The layers of a slide with builds, to play them; `null` for a slide without, or a page of a PDF. */
-  layers(slide: SlideId, width?: number): Promise<SlideLayers | null>;
+  layers(slide: SlideId, width: number): Promise<SlideLayers | null>;
   /** The decker slide of a moment, for how it comes in and its videos; `null` for a page of a PDF. */
   slide(id: SlideId | null): Slide | null;
   /**

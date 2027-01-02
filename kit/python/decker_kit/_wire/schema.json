@@ -4041,7 +4041,7 @@
         {
           "properties": {
             "type": {
-              "const": "SlidesThumbnail",
+              "const": "SlidesFitted",
               "type": "string"
             },
             "value": {
@@ -4050,7 +4050,14 @@
                   "$ref": "#/$defs/SessionId"
                 },
                 "slide": {
-                  "$ref": "#/$defs/SlideId"
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/SlideId"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "width": {
                   "format": "uint32",
@@ -4060,7 +4067,6 @@
               },
               "required": [
                 "session",
-                "slide",
                 "width"
               ],
               "type": "object"
@@ -4149,6 +4155,15 @@
               "properties": {
                 "path": {
                   "type": "string"
+                },
+                "width": {
+                  "default": null,
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
                 }
               },
               "required": [
@@ -4186,6 +4201,15 @@
                 },
                 "version": {
                   "$ref": "#/$defs/VersionId"
+                },
+                "width": {
+                  "default": null,
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
                 }
               },
               "required": [
@@ -4252,6 +4276,15 @@
               "properties": {
                 "session": {
                   "$ref": "#/$defs/SessionId"
+                },
+                "width": {
+                  "default": null,
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
                 },
                 "words": {
                   "$ref": "#/$defs/SampleWords"
@@ -6317,6 +6350,15 @@
                 },
                 "slide": {
                   "$ref": "#/$defs/SlideId"
+                },
+                "width": {
+                  "default": null,
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
                 }
               },
               "required": [

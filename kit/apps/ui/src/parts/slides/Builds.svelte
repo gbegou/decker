@@ -99,8 +99,9 @@
     text-align: left;
   }
   .details {
-    display: flex;
-    flex-direction: column;
+    /* Not a flex column, for its fieldsets: see controls.css. */
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
     padding: 10px;
     border: 1px solid var(--line);

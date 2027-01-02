@@ -31,10 +31,10 @@ export interface PresentationSource {
   readonly presented: string | null;
   /** Presents an edition in every window. */
   presentEdition(edition: string | null): Promise<void>;
-  /** The page of a slide at a click, for a view `width` pixels wide, or whole. */
-  present(slide: SlideId, click: number, width?: number): Promise<PageView | null>;
-  /** The layers of a slide with builds, for a view `width` pixels wide, or whole. */
-  layers(slide: SlideId, width?: number): Promise<SlideLayers | null>;
+  /** The page of a slide at a click, for a view `width` pixels wide. */
+  present(slide: SlideId, click: number, width: number): Promise<PageView | null>;
+  /** The layers of a slide with builds, for a view `width` pixels wide. */
+  layers(slide: SlideId, width: number): Promise<SlideLayers | null>;
 }
 
 /** The size of a slide when the presentation has not come yet. */
@@ -50,9 +50,13 @@ export class PresentationDeck implements Deck {
   private pictured: SlidesModel | null = null;
   /**
    * The layers asked for, by the slide as it was then (an edit makes another slide, asked again)
-   * and by the width of the view (`undefined`: whole).
+   * and by the width of the view.
    */
-  private layered = new WeakMap<Slide, Map<number | undefined, Promise<SlideLayers | null>>>();
+  private layered = new WeakMap<Slide, Map<number, Promise<SlideLayers | null>>>();
+  /** The pages asked before the talk came to them, by slide and width, until they are wanted. */
+  private ahead = new Map<string, Promise<PageView | null>>();
+  /** The model those pages are of: they are asked again once it changed. */
+  private aheadOf: SlidesModel | null = null;
   /** Every moment of the talk, following the model. */
   readonly moments: Moment[];
 
@@ -100,22 +104,40 @@ export class PresentationDeck implements Deck {
    * The page of a moment. One the session refuses is as one there is not: the page before stays,
    * and the refusal is in the log already (diagnosis/calls.ts).
    */
-  present(slide: SlideId, click: number, width?: number): Promise<PageView | null> {
-    this.prepare(slide);
+  present(slide: SlideId, click: number, width: number): Promise<PageView | null> {
+    const asked = (click === 0 ? this.taken(slide, width) : undefined) ?? this.page(slide, click, width);
+    void asked.then(() => this.prepare(slide, width));
+    return asked;
+  }
+
+  /** Asks the page of a slide at a click; `null` for one the session refuses. */
+  private page(slide: SlideId, click: number, width: number): Promise<PageView | null> {
     return this.source.present(slide, click, width).catch(() => null);
   }
 
-  layers(id: SlideId, width?: number): Promise<SlideLayers | null> {
+  /** The page asked ahead for a slide, if one was; it is kept no longer. */
+  private taken(slide: SlideId, width: number): Promise<PageView | null> | undefined {
+    if (this.aheadOf !== this.source.model) this.ahead.clear();
+    const key = `${slide}:${width}`;
+    const known = this.ahead.get(key);
+    this.ahead.delete(key);
+    return known;
+  }
+
+  layers(id: SlideId, width: number): Promise<SlideLayers | null> {
     const slide = this.slide(id);
     if (!slide) return Promise.resolve(null);
     const asked = this.layersOf(slide, width);
-    this.prepare(id);
+    void asked.then(
+      () => this.prepare(id, width),
+      () => undefined,
+    );
     return asked;
   }
 
   /** The layers of a slide as it is now, asked once for each width. */
-  private layersOf(slide: Slide, width?: number): Promise<SlideLayers | null> {
-    const known = this.layered.get(slide) ?? new Map<number | undefined, Promise<SlideLayers | null>>();
+  private layersOf(slide: Slide, width: number): Promise<SlideLayers | null> {
+    const known = this.layered.get(slide) ?? new Map<number, Promise<SlideLayers | null>>();
     this.layered.set(slide, known);
     const asked = known.get(width) ?? this.source.layers(slide.id, width);
     known.set(width, asked);
@@ -123,15 +145,22 @@ export class PresentationDeck implements Deck {
   }
 
   /**
-   * Asks for the layers of the next slide with builds after a slide, so that they are there
-   * when the talk comes to it: the first ones take the time of a typesetting.
+   * Asks for what the talk comes to after a slide, for a view of the same width, so that it is there then:
+   * the page of the next slide (bringing a large photo down to the size of the view takes a while), and
+   * the layers of the next one with builds (the first ones take the time of a typesetting).
    */
-  private prepare(after: SlideId): void {
+  private prepare(after: SlideId, width: number): void {
     const { model, presented } = this.source;
     const slides = model ? slidesIn(model, presented) : [];
     const following = slides.slice(slides.indexOf(after) + 1).map((id) => findSlide(model, id));
     const next = following.find((slide) => slide !== null && clicksOf(slide) > 0);
-    if (next) void this.layersOf(next);
+    if (next) this.layersOf(next, width).catch(() => undefined);
+    const beside = following[0];
+    if (!beside || clicksOf(beside) > 0) return;
+    if (this.aheadOf !== model) this.ahead.clear();
+    this.aheadOf = model;
+    const key = `${beside.id}:${width}`;
+    if (!this.ahead.has(key)) this.ahead.set(key, this.page(beside.id, 0, width));
   }
 
   slide(id: SlideId | null): Slide | null {
@@ -149,7 +178,7 @@ export class PresentationDeck implements Deck {
     const key = `${id}:${width}`;
     if (!this.asked.has(key)) {
       this.asked.add(key);
-      void this.present(id, 0, width).then((page) => {
+      void this.page(id, 0, width).then((page) => {
         if (page) this.thumbnails = new Map(this.thumbnails).set(key, page);
       });
     }

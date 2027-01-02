@@ -290,14 +290,22 @@ alone, unrotated, on a picture of its size with a margin around it, one picture 
 picture); and the notes at the foot, one picture for each set of them. A slide without
 builds stays one picture (`SlidesPresent`).
 
-**Small views have small pictures.** The web view of Linux draws a photo or a plot far smaller than it is by leaving
-pixels out, and the thin lines of a plot go with them. A thumbnail, and the next slide in Talk, therefore say how wide
-they are (`width` in `SlidesPresent`, `SlidesLayers`, `SlidesThumbnail` and `PdfPage`): the host gives the same SVG with
-each picture in it brought down to the size it is shown at (`decker-typeset/src/small.rs`, called from
-`decker-host/src/small_views.rs`, off the thread of the session). The widths go up in steps (`ui/src/slides/width.ts`),
-so a picture never has twice the pixels of its view. The slide shown, the audience's window and the canvas ask no
-width and get the pictures whole. In Stage, the list shows the page of the canvas until the small one has come
-(`ui/src/slides/thumbnails.svelte.ts`).
+**Each view has pictures of its own size.** The web view of Linux draws a photo or a plot far smaller than it is by
+leaving pixels out, and the thin lines of a plot go with them. A view therefore says how wide it is when it asks a slide
+(`width` in `SlidesPresent`, `SlidesLayers`, `SlidesFitted`, `SlidesOverview`, `CompareSlides`, `LayoutPictures`,
+`SlidesProposed` and `PdfPage`): the host gives the same SVG with each picture in it brought down to the size it is shown
+at (`decker-typeset/src/small.rs`, called from `decker-host/src/small_views.rs`, off the thread of the session). A
+picture is never made larger, and a photo stays a JPEG.
+
+- The width is in pixels of the screen, so a dense screen asks more, and so does the canvas once zoomed in
+  (`ui/src/slides/width.ts`). It goes up in steps, each twice the one before: a picture has at least the pixels of its
+  view and less than twice as many, and a window that is made a little larger asks nothing new.
+- In Stage, the session gives the page just changed whole, and it shows until the one for the size has come
+  (`ui/src/slides/fittedPages.svelte.ts`): typing does not wait for pictures.
+- In Talk, the next slide and the next clicks are asked ahead, at the width of each screen that will show them
+  (`ui/src/talk/presentationDeck.svelte.ts`, `pdfDeck.svelte.ts`).
+- The calls that make pictures may be slow, and stand aside of the order of the other calls of a window
+  (`ui/src/backend/aside.ts`).
 
 What happens is worked out once, in the shared front end (`ui/src/slides/timeline.ts`):
 `playsOf` gives the changes of a click with their start and length (the steps in their

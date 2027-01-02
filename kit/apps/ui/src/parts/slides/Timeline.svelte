@@ -100,8 +100,8 @@
   >
     <div class="frame">
       <Screen
-        present={(id, click) => presentation.present(id, click)}
-        layers={(id) => presentation.layers(id)}
+        present={(id, click, width) => presentation.present(id, click, width)}
+        layers={(id, width) => presentation.layers(id, width)}
         {moment}
         {slide}
         size={presentation.size}

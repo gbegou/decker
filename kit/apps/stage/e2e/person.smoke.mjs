@@ -66,6 +66,13 @@ async function files() {
     assert.equal(copy.proposed, "Été.dks");
     await person.windowCalled("Copie — decker Stage");
     assert.ok(existsSync(join(folder, "Copie.dks")));
+    // A folder has no ending.
+    const parts = await person.fileBox(() => menu(app, "File", "saveAsFolder"), join(folder, "Dossier"), { proposes: true });
+    assert.equal(parts.proposed, "Copie");
+    assert.equal(parts.title, "Save as folder");
+    await person.windowCalled("Dossier — decker Stage");
+    assert.ok(existsSync(join(folder, "Dossier", "presentation.toml")), (await readdir(folder)).join(", "));
+
     await person.fileBox(() => person.press(app, "ctrl+o"), join(folder, "Été.dks"));
     await person.windowCalled("Été — decker Stage");
     await app.until(SLIDE, "the slide of the presentation opened");
@@ -76,7 +83,7 @@ async function files() {
     assert.equal(pdf.proposed, "Été.pdf");
     await until(async () => (await readFile(join(folder, "Imprimé.pdf"))).subarray(0, 5).toString() === "%PDF-", "the PDF");
     await person.press(app, "ctrl+w");
-    await app.until("return document.querySelectorAll('button.recent').length === 2", "the recent presentations");
+    await app.until("return document.querySelectorAll('button.recent').length === 3", "the recent presentations");
     assert.deepEqual(await app.errors(), [], "no error in the page");
   } finally {
     await app.stop();
