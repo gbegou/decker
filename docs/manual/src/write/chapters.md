@@ -23,7 +23,7 @@ The folder now contains:
 | `document.md` | the title block, the layout, anything before the first chapter, and the chapter list |
 | `chapters/tank.md` | one chapter, named after its label or its title |
 | `references.bib`, `notations.toml`, `figures/` | what all the chapters share |
-| `chapters/.places` | the page each chapter starts on, so that one opened or built alone has the right page numbers. decker writes it. If a page number looks wrong, delete this file: it comes back with the right pages |
+| `chapters/.places` | the page each chapter starts on; decker writes this one |
 
 A chapter runs from one Heading 1 to the next. The bibliography, the index and any other lists at the end stay in
 `document.md`. So does a chapter you add later, until you choose the command again.
@@ -52,7 +52,8 @@ the chapter file (`chapters/tank.md`) directly, without opening the thesis.
 
 Sections, equations and figures keep the numbers they have in the thesis, and **@** offers labels from the other
 chapters too. If something in another chapter isn't in that list, it has no label yet: open its chapter and give it one.
-Page and line numbers are the ones from the last time you had the whole thesis open.
+Page and line numbers are the ones from the last time you had the whole thesis open. If they look wrong, delete the file
+`chapters/.places` and open the thesis once: decker writes it again.
 
 - **Saving** writes this chapter only. If the thesis is open too, its window shows what you saved. **Edit, Undo** there no
   longer takes back older changes to this chapter: undo them in the chapter's own window.

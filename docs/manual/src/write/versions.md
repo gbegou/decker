@@ -139,8 +139,8 @@ adds a second remote called `decker`.
 
 You can also merge with git. When git can't decide, it writes both versions in the file, between lines that start with
 `<<<<<<<` and `>>>>>>>`. Open the document in decker: it reads the two versions, shows the other person's as tracked
-changes, and removes those lines the next time you save. Until then, `decker check` reports an error. In `references.bib`, `notations.toml` or `definitions.typ`, correct them by hand; **Problems** gives you
-the line.
+changes, and removes those lines the next time you save. Until then, `decker check` reports an error. In `references.bib`,
+`notations.toml` or `definitions.typ`, correct them by hand; **Problems** gives you the line.
 
 ## Signing in, and addresses
 

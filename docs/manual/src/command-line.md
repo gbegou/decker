@@ -84,7 +84,8 @@ and so on. With `-o out/midterm.pdf`, they start with `midterm` and go in `out`.
 decker typeset exam.dkw --all-editions
 ```
 
-If you've made editions of your own, the one with everything in it is left out. It's left out of a presentation too. Ask for it with `--edition all`.
+You don't get the copy with everything in it for a presentation, or if you've made editions of your own. Ask for that one with
+`--edition all`.
 
 ## Copy slides
 

@@ -53,7 +53,8 @@ extensions:
 ```
 
 We checked these instructions on 22 December 2026 in each program's own documentation or source code, but haven't tried them in the
-programs themselves. (We did test `decker mcp` with the protocol's own Inspector.) We couldn't reach **Cursor's** documentation, so if that one doesn't work, look there for "MCP".
+programs themselves. (We did test `decker mcp` with the protocol's own Inspector.) We couldn't reach **Cursor's** documentation:
+if that one doesn't work, look there for "MCP".
 
 Start the assistant's program in the folder where you keep your talks and papers. That's the only folder it can work in. To give it
 another folder, or several, add `--root FOLDER` after `mcp`.

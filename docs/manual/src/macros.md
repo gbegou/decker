@@ -5,9 +5,9 @@ check that the values in your text match your results, or to make a slide for ev
 the **Macros** menu in decker Write and decker Stage.
 
 Macros run on Python 3.10 or newer, with no extra packages. You don't have to install it first. If your computer has none,
-decker says so above the pages as soon as you have a macro or open the **Macros panel**. Click **Get decker's Python** in that message, or in the panel, to
-download one (24 to 33 MB). The status bar shows how far it is.
-**Not now** hides the message for good; click **No Python** in the status bar when you change your mind.
+decker says so above the pages as soon as you have a macro or open the **Macros panel**. Click **Get decker's Python** in
+that message, or in the panel, to download one (24 to 33 MB). The status bar shows how far it is. **Not now** hides the
+message for good; click **No Python** in the status bar when you change your mind.
 
 If you run a macro before that, decker asks [which Python](#which-python) to use.
 
@@ -38,6 +38,8 @@ The first line is the name you'll see in the menu, and the lines below it explai
 
 If you don't like the result, one **Undo** reverses everything the macro did. If the macro fails, decker leaves the document as
 it was and shows you which line caused the error. If it runs for too long, click **Stop macro**.
+
+You can't edit the document while a macro runs. If you press **Ctrl+S** in the meantime, decker saves as soon as the macro ends.
 
 [Python](python.md) shows what you can do in a macro. The only difference is that you start with `decker.current()` instead
 of `decker.open()`.
@@ -73,10 +75,11 @@ the keyboard, give the answers with it: `--answer count=5`.
 
 ## Extensions
 
-An extension adds macros and templates to decker for one kind of work. decker comes with two, both for decker Write. **Everyday
-documents** has [templates](#start-from-a-template) and no macros. The macros of **Exams**
-are under **Exams** at the end of the **Macros** menu, and you can find them with **Ctrl+Shift+P** too. They work like your own macros: they
-need Python, and **Undo** reverses them.
+An extension adds macros and templates to decker for one kind of work. decker comes with two, both for decker Write:
+
+- **Everyday documents** has the [templates](#start-from-a-template) for reports and letters, and no macros.
+- **Exams** has two templates and the macros below. You'll find them under **Exams** at the end of the **Macros** menu, or with
+  **Ctrl+Shift+P**. Like your own macros, they need Python, and **Undo** reverses them.
 
 | Macro | What it does |
 |---|---|
@@ -92,8 +95,8 @@ need Python, and **Undo** reverses them.
 
 ### Start from a template
 
-Choose **File, New from template**, or **New from template…** on the start screen. You get a copy to fill in, and the template doesn't
-change. It doesn't need Python. decker comes with these:
+Choose **File, New from template**, or **New from template…** on the start screen. You get a copy to fill in, and the
+template itself doesn't change. You don't need Python for this. decker comes with these:
 
 | Template | What you get |
 |---|---|
@@ -105,11 +108,22 @@ change. It doesn't need Python. decker comes with these:
 
 If all you want is a journal's look, you don't need a template: pick a [base layout](write/layout.md) in any document.
 
+### Add an extension
+
+An extension is a folder with a file named `extension.toml` in it. When somebody gives you one, put the folder in `extensions`,
+next to your macros folder, and it shows in the panel. A document can also bring its own, in its `extensions` folder.
+
+The first time you run a macro from an extension, decker shows you its code and asks. That's because a macro can do anything on
+your computer that you can. Your answer covers the whole extension, so the message lists its other files too: click one to read
+it. decker asks again when one of these files has changed.
+
 ### Make your own template
 
-Write the document, and type `TITLE` as its title: each new document gets its own title there. Save it, then make an extension for it:
+Write the document, and type `TITLE` as its title: each new document gets its own title there. Save it, then make an
+extension for it:
 
-1. In your [settings folder](files.md#your-settings), open or make the folder `extensions`. In it, make a folder such as `my-templates`.
+1. In your [settings folder](files.md#your-settings), open the folder `extensions`, or make it. In there, make a folder such as
+   `my-templates`.
 2. Copy your document there, for example as `lab-report.dkw`.
 3. Beside it, make a text file named `extension.toml`:
 
@@ -125,13 +139,13 @@ name = "Lab report"
 description = "The sections we always have."
 ```
 
-**Lab report** is then in **File, New from template**. For a second one, add another `[[templates]]` with its three lines. To give your
-templates to a colleague, send the folder.
+You'll now find **Lab report** in **File, New from template**. For a second template, add another `[[templates]]` with its
+three lines. To share your templates with a colleague, send them the folder.
 
 ### Share your macros as an extension
 
-To give your macros to colleagues, put them in an extension. The folder is the same as for a template, for example `lab-marks` in
-`extensions`. Copy the macro files there, and name each one in `extension.toml`:
+To give your macros to colleagues, put them in an extension. Make a folder in `extensions`, as you would for a template: here,
+it's `lab-marks`. Copy the macro files there, and name each one in `extension.toml`:
 
 ```toml
 id = "lab-marks"
@@ -146,35 +160,30 @@ file = "mark.py"
 file = "total.py"
 ```
 
-A macro you don't name here shows in no menu. Write `works_on = "presentations"` for macros that work on slides. One extension can have
-both macros and templates.
+If you forget to name a macro here, it won't be in the menu. For macros that work on slides, write
+`works_on = "presentations"`. An extension can have both macros and templates.
 
-If decker finds nothing to add, the **Macros panel** says why under the extension's name.
+When an extension adds nothing, look for its name in the **Macros panel**: decker says why underneath.
 
 ### Turn an extension off
 
-The **Macros panel** lists your extensions with a switch for each. Turn one off and its macros and templates leave the menus, in all the
-decker programs.
+The **Macros panel** lists your extensions, each with an **On** check box. Uncheck one and its macros and templates leave the
+menus, in decker Write and decker Stage alike.
 
 ### Change a macro from an extension
 
-You can't edit a macro that comes with decker, but you can have a copy. Find it in the **Macros panel** and click **Make my own copy**. The
-copy goes to your macros folder and shows in the menu as yours. Change whatever you like: decker never touches it.
+You can't edit a macro that comes with decker, but you can have a copy. Find it in the **Macros panel** and click **Make my own
+copy**. The copy goes to your macros folder and shows in the menu as yours. Change whatever you like: decker never touches it.
 
-When you update decker, its extensions are updated too, but your copies aren't. If the original of one has changed, the panel tells
-you. To get the new version, rename or delete your copy and make another.
+Updating decker updates its extensions too, but your copies stay as they are. If the original has
+changed since you copied it, the panel tells you. To get the new one, rename or delete your copy and make another.
 
-Some macros use a document that sits in a folder of the same name, and your copy gets that too. To print your school's own first page,
-make a copy of **Add a first page**, open the `first_page` folder in your macros folder, and save your page there as `first_page.dkw`. End it
-with a page break.
+Some macros come with a document of their own, in a folder with the macro's name. Your copy gets that too. Say you want your
+school's first page on your exams:
 
-### Add an extension
-
-If somebody gives you an extension, it's a folder with a file named `extension.toml`. Put the folder in `extensions`, next to your
-macros folder, and it shows in the panel. A document can bring its own in an `extensions` folder too. The first time you run a macro
-from one, decker shows you its code and asks, because a macro can do anything on your computer that you can. Your answer covers the whole
-extension, so the message lists its other files too: click one to read it. decker asks again when a file in
-the extension has changed.
+1. Make a copy of **Add a first page**.
+2. In your macros folder, open the folder `first_page`.
+3. Save your page there as `first_page.dkw`. Put a page break at its end.
 
 ## Which Python
 
@@ -182,8 +191,8 @@ Choose **Macros, Python interpreter…** to see every Python that decker found o
 
 ![The list of Pythons](images/write-python.png)
 
-The **Macros panel** shows the one in use. So does the status bar, once you have a macro of your own or have opened the panel. Click it
-there to open the same list, which starts on the Python in use.
+The **Macros panel** shows the one in use. So does the status bar, once you have a macro of your own or have opened the panel:
+click it there to get the same list.
 
 - **decker's Python** is the simplest choice if you don't use Python for anything else. If you see
   **Get decker's Python**, click it: decker downloads it into your [settings folder](files.md#your-settings), so you don't
@@ -196,11 +205,12 @@ there to open the same list, which starts on the Python in use.
 Type a few letters to shorten the list, then press **Enter**. A Python that can't run macros is grey, and the line says why:
 it may be too old, for instance.
 
-If yours isn't there, choose **Enter path…** at the top of the list and type or browse to the Python program (`python.exe` on Windows). An
-environment's folder works too.
+If yours isn't there, choose **Enter path…** at the top of the list and type or browse to the Python program (`python.exe` on
+Windows). An environment's folder works too.
 
-Your choice applies to all your documents. To change it for the open document only, tick **Document only** before you choose. decker
-keeps this in your settings, so your co-authors can each use their own Python. **Detect automatically** forgets your choice.
+Your choice applies to all your documents. To change it for the open document only, check **Document only** before you choose.
+decker keeps this in your settings, so your co-authors can each use their own Python. **Detect automatically** forgets your
+choice.
 
 ## Where macros are kept
 

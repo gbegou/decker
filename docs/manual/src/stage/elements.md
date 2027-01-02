@@ -25,8 +25,8 @@ slide it lands on top. It's already selected, so you can drag it right away.
 
 ## Changing an element
 
-Click an element to see its panel. There you'll find its position and size in points (a slide is 960 by 540, unless you [choose another size](slides.md#slide-size)), its colors,
-and settings for that type of element.
+Click an element to see its panel. There you'll find its position and size in points, its colors, and settings for that type of
+element. A slide is 960 by 540 points, unless you [choose another size](slides.md#slide-size).
 
 ![A shape and its panel](../images/stage-element.png)
 
@@ -43,7 +43,7 @@ For a gradient, check **Gradient** and choose a second color:
 **Add color** adds a color in between, up to six in all. The **Position** next to each color says how far along it
 comes. Slide backgrounds can have gradients as well.
 
-### Dashed lines
+### Outlines and dashed lines
 
 Check **Outline** to draw a line around a shape, a text box or a table's cells, or to change a line or an arrow. Under
 its colors, you set its width in points and its style: solid, dashed, dotted or dash-dotted. Wider lines get
@@ -64,8 +64,8 @@ your picture is a cut-out photo or was made for a dark page, uncheck **White bac
 
 ### Row heights in tables
 
-A table's rows are equally high, unless you set a **Row height** yourself. If one has more text than fits, it grows and
-the others share what's left.
+All rows are the same height, unless you set a **Row height** yourself. If one has more text than fits, it grows and the others
+share what's left.
 
 ## Captions and credits
 

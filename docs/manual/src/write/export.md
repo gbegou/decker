@@ -37,8 +37,8 @@ print them all. For pandoc Markdown, open the whole document.
 
 ## PDF options
 
-**Export as PDF…** (Ctrl+Shift+E, or Ctrl+P) opens a box with these options. If you leave it as it is, you get an ordinary PDF with every
-page.
+**Export as PDF…** (Ctrl+Shift+E, or Ctrl+P) opens a box with these options. If you leave it as it is, you get an ordinary PDF
+with every page.
 
 ![PDF options](../images/write-pdf.png)
 
@@ -60,8 +60,9 @@ anyway, but decker may refuse, or the file may not meet the standard.
 
 ![What PDF/UA finds missing](../images/write-pdf-standard.png)
 
-You don't need to set these again next time. decker keeps them in the document, except the pages, the tags, the edition and the values, so they also
-work on another computer. If your document was already saved, decker saves it again to include them. You can undo them.
+You don't need to set most of these again next time. decker keeps them in the document, so they also work on another computer.
+Only the pages, the tags, the edition and the values go back to normal. If your document was already saved, decker saves it
+again to include them. You can undo them.
 
 ### For a blind review
 
@@ -106,8 +107,8 @@ the same instructions.
 - **The layout.** A journal's class sets the page itself. For any other layout, decker writes the paper size, margins,
   numbering, headers and footers, but not the fonts. If you use a watermark or endnotes, it tells you they're left out.
 - **Other scripts.** pdfLaTeX stops at Japanese, Chinese, Arabic, Cyrillic or emoji. If you have any, decker writes the
-  folder for LuaLaTeX instead, adds its font for Arabic if you need it, and tells you which characters are the reason. Many journals only accept pdfLaTeX, so take
-  those characters out if you can.
+  folder for LuaLaTeX instead, adds its font for Arabic if you need it, and tells you which characters are the reason. Many
+  journals only accept pdfLaTeX, so take those characters out if you can.
 - **The bibliography.** decker rewrites Zotero and JabRef entries for BibTeX (`journaltitle` becomes `journal`,
   `date` becomes `year`). Your own file doesn't change.
 - **Contents in Word**: Word fills in the page numbers when it opens the file; say **Yes** when it asks to update the

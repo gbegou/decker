@@ -30,9 +30,11 @@ Use `num` where the unit would get in the way, as in `$A = pi num.D1^2 / 4$`.
 Numbers follow your document's language, so `val.D1` prints 0,250 m in French. Numbers from a million up, or below 0.0001,
 print with a power of ten.
 
-If you change a value's name, your formulas change with it. If you type a name that has no value,
-the formula turns red in your text, such as `val.P`, and **View, Problems** says "No value is named P." An equation
-on a line of its own says it on the page, in a red box. Correct the name, or add the value. **Problems** also lists the values you never use.
+If you change a value's name, your formulas change with it.
+
+If you type a name that doesn't exist, such as `val.P`, it stays on the page in red, and **View, Problems** says "No value is
+named P." For an equation on its own line, a red box on the page says the same. Correct the name, or add the value.
+**Problems** also lists the values you never use.
 
 ## Let decker compute a value
 
@@ -73,8 +75,8 @@ If your document is a single file, use the window or [Python](../python.md#named
 
 ## Make a variant
 
-Click **New variant**. decker makes `values-B.toml`, and the list beside the button lets you go from one variant to the other. Change the
-numbers that are different in B. The file holds only those:
+Click **New variant**. decker makes `values-B.toml`, and the list beside the button takes you from one variant to the other.
+Change the numbers that are different in B. The file holds only those:
 
 ```toml
 [values]

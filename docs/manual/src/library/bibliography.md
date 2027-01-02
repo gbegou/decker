@@ -5,8 +5,8 @@ Bibliography** is where you look after that file. You don't need to have a docum
 
 ![A bibliography library](../images/library-bibliography.png)
 
-Filters are on the left, your entries in the middle, and the selected entry on the right. In a narrow window, the filters are under the
-**Filter** button above the search box.
+Filters are on the left, your entries in the middle, and the selected entry on the right. In a narrow window, a **Filter**
+button above the search box opens the filters. It says which one is on.
 
 ## Opening it
 
@@ -23,7 +23,8 @@ You can open other `.bib` files too, with **Open file…** at the top. They say 
 **Use as my library** to switch to one. Each file has a single window, so if you open a file again, its window comes to
 the front.
 
-**Notations**, also at the top, takes you to your [notation library](notations.md).
+**Notations** and **Pictures**, also at the top, take you to your [notation library](notations.md) and your
+[picture library](pictures.md).
 
 ## Finding
 
@@ -55,6 +56,7 @@ choose.
 | Ctrl+O | open another file |
 | Delete | delete |
 | Ctrl+Z, Ctrl+Y | undo, redo |
+| Ctrl+, | settings |
 | F1 | show every shortcut |
 
 ## Adding entries
@@ -68,9 +70,10 @@ decker won't add an entry you already have a second time.
 
 ### From PDFs
 
-When you drop a PDF beside the entries, on an empty part of the list or above it, decker makes an entry from the title and authors stored in the file, if there are any, and from the
-DOI it finds in the first pages. It marks the entry **Incomplete**. If it found a DOI, click **Complete from DOI** to fill in
-the rest. If you already have an entry with that DOI, decker attaches the PDF to it instead.
+Drop a PDF above the list, or on an empty part of it. (On an entry, it's only [attached](#files).) decker makes a new entry
+from what it finds: the title and authors stored in the file, and a DOI in the first pages. The entry is marked
+**Incomplete**. If there's a DOI, click **Complete from DOI** to fill in the rest. If you already have an entry with that DOI,
+decker attaches the PDF to it instead.
 
 You can also drop a folder. decker takes the PDFs in it, but doesn't look in the folders inside.
 
@@ -128,8 +131,8 @@ for you.
 You can attach any number of files to an entry: the paper, its supplement, your notes, some data. Click **Attach
 file…**, or drop a file on the entry, in the list or on the right.
 
-Drop a PDF anywhere else in the window and it finds or makes its own entry. So do several PDFs dropped together, even on
-an entry. To attach them all to one entry, drop them on its **Files**.
+To attach several files at once, drop them on the entry's **Files**. Anywhere else, decker takes several PDFs for new papers,
+and [makes an entry for each](#from-pdfs).
 
 For each file:
 

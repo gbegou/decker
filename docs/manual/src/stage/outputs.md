@@ -16,9 +16,11 @@ When the export is done, a line under the toolbar says where the file is. Click 
 ![The PDF options for slides](../images/stage-pdf.png)
 
 Under **Edition**, choose which slides you want. *Talk* and *Handout* are always there, *Every slide* has your drafts too, and
-you can add [editions](../editions.md#slides) of your own. *All editions* writes [a PDF of each](../editions.md#export-an-edition), so you get the talk and the handout in one go. What an edition leaves out isn't in the file at all, speaker notes included. Once the
-PDF is written, the line under the toolbar says how many slides were left out, and whether they were drafts. So it does for
-PowerPoint, pictures and a Typst project.
+you can add [editions](../editions.md#slides) of your own. *All editions* writes [a PDF of
+each](../editions.md#export-an-edition), so you get the talk and the handout in one go.
+
+What an edition leaves out isn't in the file at all, speaker notes included. After any export, the line under the toolbar says
+how many slides were left out, and whether they were drafts.
 
 Under **Pages**, choose what goes on each page:
 
@@ -46,8 +48,8 @@ decker asks which **Edition** you want, and proposes the talk. *Every slide* als
 PowerPoint skips them when you present, but anyone with the file can show them. For pictures and Typst projects, it proposes
 the handout.
 
-If you plan to import the file into decker again, choose *Every slide*, or you'd lose the slides that aren't in the talk. They all come
-back in the handout only, drafts too.
+If you plan to import the file into decker again, choose *Every slide*, or you'd lose the slides that aren't in the talk. When
+they come back, they're all marked for the handout only, even the drafts.
 
 Look through the file before you send it. In particular:
 

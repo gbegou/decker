@@ -1,5 +1,8 @@
 # When something goes wrong
 
+Look here first if decker does something you don't expect. Further down, you'll see how to [send us a
+problem](#reporting-a-problem).
+
 ## Common questions
 
 **There's a red message on my page.** decker can't read a formula or a piece of Typst. Click the message to
@@ -7,9 +10,8 @@ fix it: it tells you what decker didn't understand. **View, Problems** lists the
 The list opens by itself the first time there's an error. Once you close it, it stays closed: click **3 problems** in the
 status bar to see it again.
 
-**There's a name in red, like `val.P`.** Your formula uses a [named value](write/values.md) that doesn't exist. **View,
-Problems** says which one: "No value is named P." An equation on a line of its own says so on the page, in a red box.
-Correct the name in the formula, or open **View, Notations** and add the value.
+**There's a name in red, like `val.P`.** Your formula uses a [named value](write/values.md) that doesn't exist. Correct the
+name in the formula, or open **View, Notations** and add the value.
 
 **There's a name in red brackets, like `[fig:tank?]`.** Nothing has that label yet, or the entry isn't in your bibliography. Add
 it, and the number appears. **View, Problems** lists them all.
@@ -19,6 +21,9 @@ Type something in it, or delete it.
 
 **I can't find an element in my talk.** It may be outside the slide, which happens in imported talks. **View, Problems**
 tells you how many are, and **Show** selects them, slide by slide.
+
+**decker doesn't save while a macro runs.** It waits for the macro to end, and then saves. If the macro has asked you something,
+answer it in the **Macros panel**, or click **Cancel** there.
 
 **My page isn't the size I wrote in the file.** decker can't make a page with a size that's zero, negative or too large for a
 PDF, so it uses another one. **View, Problems** tells you which value it couldn't use and what it used instead. When you

@@ -1,12 +1,13 @@
 # Exercises and exams
 
-Write your questions and their solutions in one document. From it, decker makes the paper, the answer booklet and the answer key, and a second [variant](../glossary.md#variant) with other numbers if you want one.
+Write your questions and their solutions in one document. From it, decker makes the paper, the answer booklet and the answer key.
+If you want, it makes a second [variant](../glossary.md#variant) with other numbers too.
 
 ## Start an exam
 
 Choose **File, New exam…** and say where to keep it. You get a first question to replace, with its answer space, its solution and
-its numbers. When you export, the **Edition** list has four copies: *Questions*, *Answer booklet* (to write in), *Paper with answer spaces* (questions and
-spaces together) and *Answer key*.
+its numbers. When you export, the **Edition** list has four copies: *Questions*, *Answer booklet* (to write in), *Paper with
+answer spaces* (questions and spaces together) and *Answer key*.
 
 You don't have to start there. Everything below works in any document.
 
@@ -204,8 +205,8 @@ program](../python.md#make-an-exam-from-a-bank).
 
 ## Export all the copies
 
-Choose **File, Export as PDF…**, and **All editions** in the **Edition** list. Check the copies you want, click **Export…** and give one file name. If you
-type `Midterm.pdf`, you get `Midterm - Questions.pdf`, `Midterm - Answer booklet.pdf`, `Midterm - Answer key.pdf` and so on, with one
+Choose **File, Export as PDF…**, and **All editions** in the **Edition** list. Check the copies you want, click **Export…** and give
+one file name. If you type `Midterm.pdf`, you get `Midterm - Questions.pdf`, `Midterm - Answer booklet.pdf`, `Midterm - Answer key.pdf` and so on, with one
 file per variant too, such as `Midterm - Answer key B.pdf`. Editions you didn't name yourself are named in the document's language,
 so a French exam gives `Midterm - Énoncé.pdf` even with English menus. The line above the pages then lists the files.
 
