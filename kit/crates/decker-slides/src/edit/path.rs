@@ -6,7 +6,6 @@
 //! one around the curve. For a rotated path they are the points before it is rotated, those
 //! its rectangle is in too.
 
-use super::insert::ACCENT;
 use super::{transaction, Change, EditError, Editor, Selection};
 use crate::element::{ElementAttrs, ElementKind};
 use crate::geometry::{Point, Rect};
@@ -91,8 +90,8 @@ fn fitted(nodes: &[PathNode], closed: bool) -> Result<(Rect, Vec<PathNode>), Edi
 
 impl Editor<'_> {
     /// Adds a path drawn on the slide shown (or the layout, or the theme): `nodes` in points
-    /// of the slide. A closed one is filled with the accent of the theme, an open one is a
-    /// line of that color. It is selected after.
+    /// of the slide. A closed one is filled with the accent of the theme (or a tone of it that is seen
+    /// there), an open one is a line of that color. It is selected after.
     ///
     /// # Errors
     ///
@@ -100,7 +99,8 @@ impl Editor<'_> {
     pub fn draw_path(&mut self, selection: &Selection, nodes: &[PathNode], closed: bool) -> Result<Change, EditError> {
         let container = selection.container(self.presentation).ok_or(EditError::Unfit("Open a slide first."))?;
         let (rect, path) = fitted(nodes, closed)?;
-        let (fill, stroke) = if closed { (Some(ACCENT), None) } else { (None, Some(Stroke::new(ACCENT, LINE))) };
+        let paint = self.presentation.accent_on(&container);
+        let (fill, stroke) = if closed { (Some(paint), None) } else { (None, Some(Stroke::new(paint, LINE))) };
         let shape = Shape { kind: ShapeKind::Path, path, closed, fill, stroke, ..Shape::default() };
         let attrs = ElementAttrs { rect, ..ElementAttrs::default() };
         let element = self.presentation.new_element(attrs, ElementKind::Shape(shape));

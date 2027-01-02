@@ -3,18 +3,21 @@
 //! A theme is made for one background, and a slide or a layout may have another. A text whose color is lost there
 //! is white or black instead: the text that has no color of its own, and the texts the theme colors.
 
-use decker_text::{Color, Paint};
+use decker_text::{Color, Paint, Role, Tone};
 
 use crate::colors::{contrast, of_body, Colors, BLACK, WHITE};
 use crate::element::{Element, ElementKind};
 use crate::geometry::{Rect, Size};
-use crate::presentation::Presentation;
+use crate::presentation::{Container, Presentation};
 use crate::slide::Slide;
 use crate::theme::{Layout, Theme};
 
 /// The contrast under which a text is lost: below 2 to 1 even large letters are; between 2 and 4.5 the choice of
 /// the person stands.
 const LOST: f64 = 2.0;
+
+/// The contrast from which a line is well seen, as the accessibility guidelines ask of a drawing.
+const SEEN: f64 = 3.0;
 
 /// The color of a text on a background: the one chosen, unless it cannot be told from the
 /// background; then white or black. `None` stays `None` (black) where black is read.
@@ -58,6 +61,20 @@ impl Look {
         own.map_or(self.colors.text, |paint| self.colors.color(paint))
     }
 
+    /// What a new shape or line is painted with: the accent of the theme, when it is told from the background.
+    /// Else the accent made lighter on a dark background, or darker on a light one, as the "Lighter 40%" of the
+    /// list of colors; and the color of the text when no such tone is seen either.
+    pub fn accent_shown(&self) -> Paint {
+        let accent = Paint::Theme(Role::Accent);
+        if contrast(self.colors.accent, self.behind) >= LOST {
+            return accent;
+        }
+        let lights: &[i8] = if self.is_dark() { &[40, 60, 80] } else { &[-25, -50] };
+        let mut tones = lights.iter().map(|light| Paint::Toned(Tone { role: Role::Accent, light: *light }));
+        let is_seen = |paint: &Paint| contrast(self.colors.color(*paint), self.behind) >= SEEN;
+        tones.find(is_seen).unwrap_or(Paint::Theme(Role::Text))
+    }
+
     /// Whether the slide is dark: a figure made for a white page is not seen on it.
     pub fn is_dark(&self) -> bool {
         is_dark(self.behind)
@@ -69,6 +86,25 @@ impl Presentation {
     pub fn look_of(&self, slide: &Slide) -> Look {
         // An empty layout for a slide that names none.
         self.look_on(self.layout_of(slide).unwrap_or_default(), slide.attrs.background)
+    }
+
+    /// What a new shape or line is painted with where it is put ([`Look::accent_shown`]): on a slide, a layout or
+    /// a theme, or in a group of one.
+    pub fn accent_on(&self, container: &Container) -> Paint {
+        self.look_in(container).map_or(Paint::Theme(Role::Accent), |look| look.accent_shown())
+    }
+
+    /// How what an element is put in looks; `None` when it is not there.
+    fn look_in(&self, container: &Container) -> Option<Look> {
+        match container {
+            Container::Slide(id) => Some(self.look_of(self.slide(*id)?)),
+            Container::Layout(name) => Some(self.look_on(self.layout_named(name)?, None)),
+            Container::Theme(name) => {
+                let theme = self.theme(name)?;
+                Some(self.look_on(theme.as_layout().resolved(Some(theme)), None))
+            }
+            Container::Group(id) => self.look_in(&self.locate(*id)?.0),
+        }
     }
 
     /// How the slides of a layout already put together with its theme look, on a background of their own

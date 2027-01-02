@@ -135,7 +135,7 @@ impl OpenDocument {
         let now = self.stamps();
         let asked = self.asked.as_ref().is_some_and(|(revision, files)| (*revision, files) == (self.revision, &now));
         if now == self.seen || asked {
-            return Outside::Nothing;
+            return self.look_at_pictures();
         }
         let changed = self.disk.changed(&self.folder);
         if changed.is_empty() {
@@ -164,6 +164,16 @@ impl OpenDocument {
         }
         if self.saving.is_news(news) {
             Outside::Conflict
+        } else {
+            Outside::Nothing
+        }
+    }
+
+    /// Looks whether a picture on the pages was replaced: nothing is read again, and the pages are made with
+    /// the new one.
+    fn look_at_pictures(&self) -> Outside {
+        if self.companions.pictures_changed() {
+            Outside::Companions
         } else {
             Outside::Nothing
         }

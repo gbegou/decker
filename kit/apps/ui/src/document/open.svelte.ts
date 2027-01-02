@@ -37,13 +37,14 @@ import type { Push } from "../wire/Push";
 import type { Text } from "../wire/Text";
 import type { UsePlace } from "../wire/UsePlace";
 import { base64Of, pictureName } from "../slides/pictures";
+import { pictureScale } from "../slides/width";
 import { picturesIn, planPaste, type PasteMode } from "./clipboard";
 import { readLatex } from "./latex";
 import { openSession } from "../session/openFile.svelte";
 import { DocumentCalls } from "./calls";
 import { EditionView } from "./editions.svelte";
 import { LabelMarks } from "./labelMarks.svelte";
-import { mergePages, type HeldPage } from "./pages";
+import { mergePages, PIXELS_PER_POINT, type HeldPage } from "./pages";
 import { cellOf } from "./tables";
 import type { ShownComparison } from "./comparison";
 import { signed } from "./versions";
@@ -237,9 +238,12 @@ export class OpenDocument extends DocumentCalls {
     return reply.type === "Editions" ? reply.value : { editions: [], points: {} };
   }
 
-  /** Says which pages are on the screen, first and last: only their pictures are sent. */
-  look(first: number, last: number): void {
-    const pages = { first: Math.max(0, first), last: Math.max(0, last) };
+  /**
+   * Says which pages are on the screen, first and last: only their pictures are sent. `scale`: for how many
+   * pixels a point the photos and plots in them are made (`pictureScale`); as at 100 % when nothing says it.
+   */
+  look(first: number, last: number, scale = pictureScale(PIXELS_PER_POINT)): void {
+    const pages = { first: Math.max(0, first), last: Math.max(0, last), scale };
     // Nothing the person asked: a failure is in the log, not in the window.
     void this.backend.call({ type: "Look", value: { session: this.session, ...pages } }).catch(() => {});
   }

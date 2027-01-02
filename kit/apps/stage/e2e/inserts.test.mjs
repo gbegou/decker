@@ -81,7 +81,7 @@ test("the Insert menu puts a star, a plot and the references on the slide, each 
   await until(async () => (await page.locator("aside.right button.error").count()) === 0, "no problem of an error", SLOW);
 });
 
-test("an outline slide, a section and the slide number on the layout", async () => {
+test("an outline slide, a section, a date on the layout, and no second slide number", async () => {
   const { page, file } = await rig.open();
   await showSecond(page);
   const count = (await slides(page)).length;
@@ -91,11 +91,15 @@ test("an outline slide, a section and the slide number on the layout", async () 
   await until(async () => (await slides(page)).length === count + 2, "the section slide");
   // Its title is selected: what is typed names the section too.
   await page.keyboard.type("Results");
+  // The theme of the sample prints the number at the foot already: it is said, and nothing is put over it.
   await menu(page, "Insert", "insertSlideNumber");
+  await page.getByText("The theme of this layout already has this field.").first().waitFor();
+  await menu(page, "Insert", "insertDateField");
   const toml = await saved(page, file);
   assert.match(toml, /type = "outline"/);
   assert.match(toml, /section = "Results"/);
-  assert.match(toml, /\{\{slide\}\} \/ \{\{slides\}\}/);
+  assert.match(toml, /\{\{date\}\}/);
+  assert.equal(toml.match(/\{\{slide\}\}/g).length, 1, "one number");
 });
 
 test("arranging: flip, lock against a drag, hide, the grid and the page of keys", async () => {

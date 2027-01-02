@@ -12,6 +12,7 @@ use std::time::SystemTime;
 use typst::foundations::Bytes;
 use typst::text::Font;
 
+use crate::files_read::{date_of, FilesRead};
 use crate::rehearsal::Patience;
 
 /// The folder of the document in which font files are put.
@@ -47,6 +48,8 @@ pub struct Files {
     fonts: Mutex<ReadFonts>,
     /// Whether the code of the document is waited for (`rehearsal.rs`).
     waiting: Waiting,
+    /// Where the files read from the folder are noted, if anywhere.
+    noted: Option<Arc<FilesRead>>,
 }
 
 /// How the code of a document is waited for while it is tried elsewhere.
@@ -80,6 +83,13 @@ impl Files {
         self
     }
 
+    /// Has each file read from the folder noted there, with its date.
+    #[must_use]
+    pub fn noted_in(mut self, noted: Arc<FilesRead>) -> Files {
+        self.noted = Some(noted);
+        self
+    }
+
     /// Says who is asked when the document's own code takes long.
     #[must_use]
     pub fn waited_for_by(mut self, patience: Arc<Patience>) -> Files {
@@ -104,8 +114,8 @@ impl Files {
     pub fn again_in_a_hurry(&self) -> Files {
         let (given, folder) = (self.given.clone(), self.folder.clone());
         let made = Mutex::new(self.made.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone());
-        let waiting = self.waiting.clone();
-        Files { given, made, folder, waiting, ..Files::default() }.in_a_hurry()
+        let (waiting, noted) = (self.waiting.clone(), self.noted.clone());
+        Files { given, made, folder, waiting, noted, ..Files::default() }.in_a_hurry()
     }
 
     /// The same files, for something of the document that is typeset by itself: a drawing. What is said of one
@@ -161,6 +171,12 @@ impl Files {
     pub(crate) fn put(&self, path: &str, content: Bytes) {
         let mut made = self.made.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         made.insert(path.to_string(), content);
+    }
+
+    /// Notes files read for something of the document that is typeset by itself: a drawing.
+    pub(crate) fn note_read(&self, files: &[(PathBuf, Option<SystemTime>)]) {
+        let Some(noted) = &self.noted else { return };
+        files.iter().for_each(|(file, date)| noted.note(file.clone(), *date));
     }
 
     /// The content of a file, or `None` when there is no such file.
@@ -229,7 +245,11 @@ impl Files {
             return None;
         }
         let file = folder.join(path);
-        let changed = std::fs::metadata(&file).and_then(|metadata| metadata.modified()).ok()?;
+        let changed = date_of(&file);
+        if let Some(noted) = &self.noted {
+            noted.note(file.clone(), changed);
+        }
+        let changed = changed?;
         // A poisoned lock (another thread panicked while holding it) still holds a usable
         // table.
         let mut read = self.read.lock().unwrap_or_else(std::sync::PoisonError::into_inner);

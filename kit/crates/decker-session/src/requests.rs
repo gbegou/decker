@@ -90,6 +90,9 @@ pub enum Request {
         first: usize,
         /// The last.
         last: usize,
+        /// How many pixels a point of them takes: the photos and the plots in them are made for that size.
+        /// `None` leaves them whole.
+        scale: Option<f64>,
     },
     /// The whole document was typeset, on the thread that does that: sent by the session to
     /// itself. `None` when typesetting met a mistake of decker.

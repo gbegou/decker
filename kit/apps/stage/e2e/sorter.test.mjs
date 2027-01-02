@@ -103,7 +103,7 @@ test("the strip follows the slide shown", async () => {
 test("a picture is made for its size in the list, in a slide that changes too", async () => {
   const { page, folder } = await rig.open();
   const third = (await count(page, 3))[2];
-  // The picture is another now: the page that shows it is sent again at the next change.
+  // A picture larger than the list shows it.
   await writeFile(join(folder, "tank.png"), png(1600, 1000));
   const thumbnails = page.locator("[data-slide-item] .thumb img");
   await rightClick(page, third);

@@ -239,7 +239,7 @@ fn a_change_of_the_layout_is_shown_by_the_whole_alone() {
 #[test]
 fn only_the_pictures_of_the_pages_looked_at_are_sent() {
     let mut desk = Desk::open(Filling::Plain, PAGES);
-    desk.session.send(Request::Look { first: 0, last: 1 });
+    desk.session.send(Request::Look { first: 0, last: 1, scale: None });
     desk.settle();
     desk.session.send(Request::ShowAll);
     desk.settle();
@@ -248,7 +248,7 @@ fn only_the_pictures_of_the_pages_looked_at_are_sent() {
         pages.filter(|(_, page)| page.is_some()).map(|(index, _)| index).collect::<Vec<_>>()
     };
     assert_eq!(with_picture(&desk), [0, 1]);
-    desk.session.send(Request::Look { first: 3, last: 4 });
+    desk.session.send(Request::Look { first: 3, last: 4, scale: None });
     desk.settle();
     assert_eq!(with_picture(&desk), [0, 1, 3, 4]);
     // The page typed in is drawn, wherever the window looks.

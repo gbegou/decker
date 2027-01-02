@@ -113,7 +113,7 @@ pub struct Done {
 pub enum Outside {
     /// Nothing.
     Nothing,
-    /// The notations or a bibliography file changed: they were read again.
+    /// The notations or a bibliography file changed: they were read again. Or a picture was replaced.
     Companions,
     /// The text changed and the open document had no unsaved change: it was read again.
     Reloaded,

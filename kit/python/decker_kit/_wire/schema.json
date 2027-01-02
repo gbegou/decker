@@ -2179,6 +2179,14 @@
                   "minimum": 0,
                   "type": "integer"
                 },
+                "scale": {
+                  "default": null,
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
                 "session": {
                   "$ref": "#/$defs/SessionId"
                 }

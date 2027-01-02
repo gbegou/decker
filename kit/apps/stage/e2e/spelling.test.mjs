@@ -164,6 +164,10 @@ test("the list of languages starts with a language, not with a rule", async () =
   const { page } = await rig.open();
   await page.getByRole("menuitem", { name: "Review", exact: true }).click();
   await page.locator("[data-menu-command=languagePresentation]").click();
+  // The language of the presentation is ticked, and no other.
+  const ticked = page.locator("[data-line][aria-checked=true]");
+  await until(async () => (await ticked.count()) === 1, "one language ticked");
+  assert.match(await ticked.getAttribute("data-line"), /^en/);
   const first = page.getByRole("menu", { name: "Language" }).locator("li").first();
   assert.equal((await first.innerText()).trim(), "No spell check");
   await page.keyboard.press("Escape");

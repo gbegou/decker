@@ -298,8 +298,8 @@ impl Host {
             Call::Reload { session } => self.send(session, Request::Reload),
             Call::ReloadChapters { session } => self.send(session, Request::ReloadChapters),
             Call::ShowAll { session } => self.send(session, Request::ShowAll),
-            Call::Look { session, first, last } => {
-                self.send(session, Request::Look { first, last });
+            Call::Look { session, first, last, scale } => {
+                self.send(session, Request::Look { first, last, scale });
                 Reply::Done
             }
             Call::SetSource { session, text } => self.send(session, Request::SetSource(text)),

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "d2e9b3a8dbe3d83d"
+SCHEMA_FINGERPRINT = "2569ff176c42dc85"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -660,7 +660,11 @@ class Call_ShowAll(t.TypedDict):
     value: "Call_ShowAll_Value"
 
 
-class Call_Look_Value(t.TypedDict):
+class _Call_Look_Value_Optional(t.TypedDict, total=False):
+    scale: t.Optional[float]
+
+
+class Call_Look_Value(_Call_Look_Value_Optional):
     first: int
     last: int
     session: "SessionId"

@@ -385,7 +385,7 @@ impl OpenPresentation {
         }
         let now = self.stamps();
         if now == self.seen {
-            return Outside::Nothing;
+            return self.look_at_pictures();
         }
         // The first stamp is that of the file; the others are the companions'.
         let written = now.first().copied().flatten();
@@ -394,7 +394,7 @@ impl OpenPresentation {
             return if self.saving.is_news(vec![(String::new(), written)]) {
                 Outside::Conflict
             } else {
-                Outside::Nothing
+                self.look_at_pictures()
             };
         }
         if file_changed && self.reload().is_ok() {
@@ -405,6 +405,16 @@ impl OpenPresentation {
         // An element Typst refused may have needed what changed.
         self.view.forget_failed();
         self.seen = now;
+        Outside::Companions
+    }
+
+    /// Looks whether a picture on the slides was replaced, as a document does. An element Typst refused
+    /// may have been refused for its picture.
+    fn look_at_pictures(&mut self) -> Outside {
+        if !self.companions.pictures_changed() {
+            return Outside::Nothing;
+        }
+        self.view.forget_failed();
         Outside::Companions
     }
 

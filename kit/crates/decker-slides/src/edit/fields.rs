@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::{transaction, Change, EditError, Editor, Selection};
-use crate::element::{ElementAttrs, ElementKind};
+use crate::element::{Element, ElementAttrs, ElementKind};
 use crate::geometry::Rect;
 use crate::kinds::TextBox;
 use crate::operation::Operation;
@@ -53,6 +53,60 @@ impl Field {
     }
 }
 
+/// Whether a text has one of the variables of a name between its braces, alone or joined with others:
+/// `{{presentation}} — {{slide}}`, `{{section, " | ", slide}}`.
+fn has_variable(text: &str, name: &str) -> bool {
+    // What follows each `{{`, up to its `}}`.
+    let inside = text.split("{{").skip(1).filter_map(|rest| rest.split_once("}}"));
+    inside.flat_map(|(names, _)| names.split(',')).any(|one| one.trim() == name)
+}
+
+/// Whether one of these elements, or one grouped in them, says what a field would say. The variable is looked for
+/// and not the exact words: a foot that prints "On tides — 3 / 12" has the number of the slide.
+fn say_already(elements: &[Element], field: &Field) -> bool {
+    let says = |body: &TextBody| {
+        let text = body.to_plain();
+        match field {
+            Field::SlideNumber => has_variable(&text, "slide"),
+            Field::Date => has_variable(&text, "date"),
+            Field::Footer(_) => text.contains(&field.words()),
+        }
+    };
+    elements.iter().any(|element| match &element.kind {
+        ElementKind::Text(text_box) => says(&text_box.body),
+        ElementKind::Shape(shape) => says(&shape.body),
+        ElementKind::Group(group) => say_already(&group.elements, field),
+        _ => false,
+    })
+}
+
+/// What keeps a field from being added to a design, as a sentence for the person: it is printed there already, and
+/// a second one would be over it or beside it. `None` when nothing does.
+fn printed_already(
+    presentation: &Presentation,
+    selection: &Selection,
+    design: &Container,
+    field: &Field,
+) -> Option<&'static str> {
+    if presentation.elements(design).is_some_and(|own| say_already(own, field)) {
+        return Some("The layout already has this field.");
+    }
+    // A layout prints what its theme prints, too.
+    if let Container::Layout(name) = design {
+        if presentation.layout_named(name).is_some_and(|whole| say_already(&whole.elements, field)) {
+            return Some("The theme of this layout already has this field.");
+        }
+    }
+    // Presentations of PowerPoint have the number on each slide, in the place its layout has for it.
+    let Some(Container::Slide(id)) = selection.container(presentation) else { return None };
+    let in_number = |element: &&Element| match &element.kind {
+        ElementKind::Text(text_box) => text_box.placeholder.as_deref() == Some("number"),
+        _ => false,
+    };
+    let own = presentation.slide(id)?.elements.iter().filter(in_number).cloned().collect::<Vec<_>>();
+    say_already(&own, field).then_some("The slide already has this field.")
+}
+
 /// The layout (or theme) the fields of a selection go to: the one shown in the design
 /// view, else the one of the slide shown.
 fn design_of(presentation: &Presentation, selection: &Selection) -> Result<Container, EditError> {
@@ -76,20 +130,15 @@ impl Editor<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::Unfit`] when no slide is shown, the slide uses no layout, or the
-    /// layout has a box with these words already.
+    /// [`EditError::Unfit`] when no slide is shown, the slide uses no layout, or the slides
+    /// of the layout print this already: by the layout, its theme, or a box of their own.
     pub fn add_field(&mut self, selection: &Selection, field: &Field) -> Result<Change, EditError> {
         let container = design_of(self.presentation, selection)?;
         let words = field.words();
-        let elements = self.presentation.elements(&container).unwrap_or_default();
-        let there = elements.iter().any(|element| match &element.kind {
-            ElementKind::Text(text_box) => text_box.body.to_plain().contains(&words),
-            _ => false,
-        });
-        if there {
-            return Err(EditError::Unfit("The layout already has this field."));
+        if let Some(why) = printed_already(self.presentation, selection, &container, field) {
+            return Err(EditError::Unfit(why));
         }
-        let index = elements.len();
+        let index = self.presentation.elements(&container).map_or(0, <[_]>::len);
         let size = self.presentation.settings.size;
         let (x, width, align) = field.place();
         let rect = Rect::new(x * size.width, size.height * 0.92, width * size.width, size.height * 0.06);

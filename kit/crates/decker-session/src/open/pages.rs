@@ -207,9 +207,11 @@ impl OpenDocument {
         shown.then(|| self.echoed())
     }
 
-    /// Sets which pages the window shows, first and last, and gives the pictures it lacks.
-    pub fn look(&mut self, first: usize, last: usize) -> Vec<PageView> {
+    /// Sets which pages the window shows, first and last, with how many pixels a point of them takes
+    /// (see [`View::show_at`](crate::View::show_at)), and gives the pictures it lacks.
+    pub fn look(&mut self, first: usize, last: usize, scale: Option<f64>) -> Vec<PageView> {
         self.view.look(Some((first, last)));
+        self.view.show_at(scale);
         self.view.news().0
     }
 

@@ -13,6 +13,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use decker_doc::{BlockId, Diagnostic, Document, Place};
+use decker_typeset::small::SmallPictures;
 use decker_typeset::{Compiled, EchoPage, Engine, Files, Geometry, Ground, Options};
 use serde::Serialize;
 use ts_rs::TS;
@@ -57,6 +58,8 @@ pub(crate) struct Told {
     pub(crate) print: u128,
     /// Whether its picture was sent, or only its size.
     pub(crate) drawn: bool,
+    /// Whether photos or plots are in it, which were made for the size it was shown at.
+    pub(crate) has_pictures: bool,
 }
 
 /// The pages shown between two whole typesettings (see [`decker_typeset::Ground::echo`]).
@@ -94,12 +97,57 @@ pub struct View {
     told: Vec<Told>,
     /// The pages somebody looks at, first and last; `None` for all.
     look: Option<(usize, usize)>,
+    /// How large they are shown.
+    size: ShownSize,
+}
+
+/// How large a window shows the pages, and what makes the photos and the plots in them for that size:
+/// drawn much smaller than they are, they lose their thin lines (see [`decker_typeset::small`]).
+#[derive(Debug, Clone, Default)]
+pub(crate) struct ShownSize {
+    /// How many pixels a point takes; `None` while no window said it: pictures are then left whole.
+    scale: Option<f64>,
+    /// What makes them, and remembers those it made. Shared with the runs on other threads.
+    small: Arc<SmallPictures>,
+}
+
+impl ShownSize {
+    /// A page, or a part of one, with its pictures made for this size.
+    pub(crate) fn fitted(&self, svg: String) -> String {
+        match self.scale {
+            Some(scale) => self.small.shrunk(svg, scale),
+            None => svg,
+        }
+    }
+
+    /// The pictures of pages, by rank, for this size. Several are made at once, each on a thread: a photo takes a
+    /// good part of a tenth of a second to make smaller, and a window that scrolls asks a few pages together.
+    pub(crate) fn drawn(&self, compiled: &Compiled, pages: &[usize]) -> HashMap<usize, String> {
+        let draw = |index: &usize| Some((*index, self.fitted(compiled.svg(*index)?)));
+        if self.scale.is_none() || pages.len() < 2 {
+            return pages.iter().filter_map(draw).collect();
+        }
+        let threads = std::thread::available_parallelism().map_or(1, usize::from);
+        // `scope` ends once its threads have, so they may use what is borrowed here.
+        std::thread::scope(|scope| {
+            let share = |some: &'_ [usize]| some.iter().filter_map(draw).collect::<Vec<_>>();
+            let shares = pages.chunks(pages.len().div_ceil(threads));
+            let started: Vec<_> = shares.map(|some| scope.spawn(move || share(some))).collect();
+            // One that failed gives no page: the window keeps the one it has.
+            started.into_iter().filter_map(|thread| thread.join().ok()).flatten().collect()
+        })
+    }
+
+    /// Whether pictures made for the other are good for this one.
+    fn is_same(&self, other: &ShownSize) -> bool {
+        self.scale == other.scale
+    }
 }
 
 impl View {
     /// What [`Job::run`](crate::whole::Job::run) needs of the view.
     pub(crate) fn before(&self) -> Before {
-        Before { ground: self.ground.clone(), told: self.told.clone(), look: self.look }
+        Before { ground: self.ground.clone(), told: self.told.clone(), look: self.look, size: self.size.clone() }
     }
 
     /// Takes the pages of a run in the place of those there were. Gives whether they were
@@ -136,7 +184,8 @@ impl View {
         self.placed = Some(revision);
         let old = self.ground.replace(laid.ground);
         self.prints = laid.prints;
-        self.drawn = laid.drawn;
+        // Drawn ahead for the size there was when the run started: another one draws them again.
+        self.drawn = if laid.size.is_same(&self.size) { laid.drawn } else { HashMap::new() };
         self.echo = None;
         self.stretch = None;
         // Giving back the memory of a long document takes a moment, and nobody waits for it.
@@ -180,7 +229,24 @@ impl View {
 
     /// The pages that differ from those typeset whole, and how to draw them.
     pub(crate) fn patches(&self) -> Vec<EchoPage> {
-        self.echo.as_ref().map(|echo| echo.patches.clone()).unwrap_or_default()
+        let mut patches = self.echo.as_ref().map(|echo| echo.patches.clone()).unwrap_or_default();
+        for strip in patches.iter_mut().flat_map(|patch| &mut patch.strips) {
+            // `take` leaves an empty text in its place, until the fitted one is put there.
+            strip.svg = self.size.fitted(std::mem::take(&mut strip.svg));
+        }
+        patches
+    }
+
+    /// The pages the window does not know as they are, by rank, each with whether it needs its picture.
+    fn unknown(&self) -> Vec<(usize, bool)> {
+        let of = |(index, print): (usize, &u128)| {
+            // A page with something new on it is needed whole under it.
+            let patched = self.echo.iter().flat_map(|echo| &echo.patches).any(|patch| patch.index == index);
+            let drawn = patched || looked(self.look, index);
+            let known = self.told.get(index).is_some_and(|told| told.print == *print && (told.drawn || !drawn));
+            (!known).then_some((index, drawn))
+        };
+        self.prints.iter().enumerate().filter_map(of).collect()
     }
 
     /// What the window does not know yet of the pages: the pictures of those looked at, the
@@ -190,25 +256,21 @@ impl View {
         let compiled = &ground.typeset().compiled;
         let (mut pages, mut blank) = (Vec::new(), Vec::new());
         self.told.truncate(self.prints.len());
-        for (index, print) in self.prints.iter().copied().enumerate() {
-            // A page with something new on it is needed whole under it.
-            let patched = self.echo.iter().flat_map(|echo| &echo.patches).any(|patch| patch.index == index);
-            let drawn = patched || looked(self.look, index);
-            let known = self.told.get(index).is_some_and(|told| told.print == print && (told.drawn || !drawn));
-            if known {
-                continue;
-            }
+        let news = self.unknown();
+        let missing = news.iter().filter(|(index, drawn)| *drawn && !self.drawn.contains_key(index));
+        let missing: Vec<usize> = missing.map(|(index, _)| *index).collect();
+        let made = self.size.drawn(compiled, &missing);
+        self.drawn.extend(made);
+        for (index, drawn) in news {
+            let mut has_pictures = false;
             if drawn {
-                pages.extend(
-                    self.drawn
-                        .remove(&index)
-                        .and_then(|svg| framed(compiled, index, svg))
-                        .or_else(|| page(compiled, index)),
-                );
+                let svg = self.drawn.remove(&index);
+                has_pictures = svg.as_ref().is_some_and(|svg| svg.contains("<image"));
+                pages.extend(svg.and_then(|svg| framed(compiled, index, svg)));
             } else if let Some((width, height)) = compiled.page_size(index) {
                 blank.push(BlankPage { index, width, height, label: compiled.page_label(index) });
             }
-            let told = Told { print, drawn };
+            let told = Told { print: self.prints[index], drawn, has_pictures };
             match self.told.get_mut(index) {
                 Some(place) => *place = told,
                 None => self.told.push(told),
@@ -222,6 +284,20 @@ impl View {
     /// long document most never are.
     pub fn look(&mut self, pages: Option<(usize, usize)>) {
         self.look = pages;
+    }
+
+    /// Says how many pixels a point of the pages takes in the window, zoom and sharpness of the screen
+    /// included; `None` for pages with their pictures whole. At another size than before, the pages
+    /// that have pictures are sent again, each when it is looked at.
+    pub fn show_at(&mut self, scale: Option<f64>) {
+        if self.size.scale == scale {
+            return;
+        }
+        self.size.scale = scale;
+        self.drawn.clear();
+        for told in self.told.iter_mut().filter(|told| told.has_pictures) {
+            told.drawn = false;
+        }
     }
 
     /// Forgets what the window was told: all is said again. For a window that opens on a

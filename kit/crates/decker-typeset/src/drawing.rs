@@ -9,8 +9,8 @@
 //! picture stays vector: lines and letters are drawn, not painted in pixels, on the
 //! screen and in the PDF.
 //!
-//! A drawing is typeset again only when its file changes: what was made is kept by the
-//! [`Engine`], under a fingerprint of the file, its folder and the fonts.
+//! A drawing is typeset again only when its file changes, or a picture in it: what was made is
+//! kept by the [`Engine`], under a fingerprint of the file, its folder and the fonts.
 //!
 //! What goes wrong is said of the figure: a drawing that cannot be read sets its figure
 //! aside (a box with the reason, as any block Typst refuses); an element of the drawing
@@ -19,12 +19,15 @@
 use std::collections::{BTreeSet, HashMap};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::SystemTime;
 
 use decker_doc::{drawing_file, drawing_picture, BlockId, BlockKind, Diagnostic, Document, Place};
 use typst::foundations::Bytes;
 
 use crate::engine::{Compiled, Engine};
 use crate::files::Files;
+use crate::files_read::{date_of, FilesRead};
 use crate::slides;
 
 /// How many drawings the engine keeps typeset. More are forgotten all at once: a
@@ -48,6 +51,8 @@ pub(crate) struct Kept {
     svg: Bytes,
     /// What Typst refused in it.
     problems: Vec<String>,
+    /// The files it was made with (its pictures), each with the date it had.
+    read: Vec<(PathBuf, Option<SystemTime>)>,
 }
 
 /// The drawings the engine keeps typeset, by fingerprint.
@@ -124,13 +129,20 @@ fn drawn(engine: &Engine, files: &Files, source: &str, fonts: &[String]) -> Resu
     let mut hasher = DefaultHasher::new();
     (text, &folder, source, fonts).hash(&mut hasher);
     let print = hasher.finish();
-    if let Some(kept) = engine.kept_drawing(print) {
+    let is_as_read = |kept: &Kept| kept.read.iter().all(|(file, date)| date_of(file) == *date);
+    if let Some(kept) = engine.kept_drawing(print).filter(is_as_read) {
+        files.note_read(&kept.read);
         return Ok(kept);
     }
     let own = folder.map_or_else(Files::none, |folder| Files::folder(&folder.join(source))).waiting_as(files);
-    let done = typeset_with(engine, text, own, fonts)?;
+    let read = Arc::new(FilesRead::default());
+    let done = typeset_with(engine, text, own.noted_in(Arc::clone(&read)), fonts);
+    // Also of one that Typst refuses: a picture that comes may put it right.
+    let read = read.all();
+    files.note_read(&read);
+    let done = done?;
     let svg = done.compiled.svg(0).ok_or("the drawing has no slide")?;
-    let kept = Kept { svg: Bytes::new(svg.into_bytes()), problems: done.problems };
+    let kept = Kept { svg: Bytes::new(svg.into_bytes()), problems: done.problems, read };
     if !files.has_stand_ins() {
         engine.keep_drawing(print, kept.clone(), KEPT);
     }

@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
   import type { Registry } from "$ui/commands/registry";
-  import { languageChange, type LanguageTarget } from "$ui/document/languageChoice";
+  import { languageChange, languageSet, type LanguageTarget } from "$ui/document/languageChoice";
   import type { OpenDocument } from "$ui/document/open.svelte";
   import { documentPdf } from "$ui/document/pdfSubject";
   import { EVERYTHING } from "$ui/document/editions.svelte";
@@ -76,6 +76,7 @@
 {#if view.language}
   <LanguageMenu
     languages={() => document.spell.languages()}
+    chosen={languageSet(view.language, document.shown?.style.language, document.shown?.language)}
     onpick={languagePicked(view.language)}
     x={languagePlace?.x ?? window.innerWidth / 2 - 100}
     y={languagePlace?.y ?? 120}

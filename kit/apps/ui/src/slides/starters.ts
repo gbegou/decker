@@ -93,10 +93,13 @@ export function starter(what: Starter): string {
         `#import "${CETZ}"`,
         `#import "${CETZ_PLOT}": plot`,
         "#set text(size: 14pt)",
+        // The numbers and the letters of the axes are around what `size` says.
+        "// As large as its box, less the room of the numbers and the letters of the axes.",
+        "#let size = (frame.width - 72pt, frame.height - 42pt).map(side => calc.max(side / 1cm, 2))",
         "#context cetz.canvas({",
         "  let ink = text.fill // the text color of the slide",
         "  cetz.draw.set-style(axes: (stroke: ink, tick: (stroke: ink)))",
-        "  plot.plot(size: (14, 8), x-label: $t$, y-label: $y$, x-tick-step: 1, y-tick-step: 0.5, {",
+        "  plot.plot(size: size, x-label: $t$, y-label: $y$, x-tick-step: 1, y-tick-step: 0.5, {",
         // In the color of the text, told apart by their dashes: seen on a light and on a dark slide.
         "    plot.add(domain: (0, 2 * calc.pi), style: (stroke: 2pt + ink), x => calc.sin(x))",
         '    plot.add(domain: (0, 2 * calc.pi), style: (stroke: (paint: ink, thickness: 2pt, dash: "dashed")), x => calc.cos(x))',

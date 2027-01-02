@@ -180,7 +180,13 @@ first: number,
 /**
  * The last page shown; the same as `first` when there is one.
  */
-last: number, } } | { "type": "Now", "value": { 
+last: number, 
+/**
+ * How many pixels of the screen a point of them takes: the photos and the plots in the pages
+ * are made for that size, as thin lines are lost in one drawn much smaller than it is. Left
+ * out, they come whole.
+ */
+scale: number | null, } } | { "type": "Now", "value": { 
 /**
  * The session of the document or presentation.
  */

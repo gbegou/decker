@@ -30,7 +30,7 @@ It asks about unsaved changes first.
 
 You can also keep a document as an ordinary folder: choose **File, Save as folder…**. That's handy if you use git,
 or want to edit the text in another program. The apps, the command line and Python open files and folders
-alike.
+alike. If a script draws one of your pictures again in that folder, the open window shows the new one right away.
 
 A `.dkw` file is in fact a zip archive of such a folder. If you ever need your text and pictures on a
 computer without decker, any program that opens zip files will get them out.

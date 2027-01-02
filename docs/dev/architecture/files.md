@@ -236,6 +236,9 @@ length. So what a file holds is compared too, by a number made from it.
   reads the file only while its date is new, a save always does.
 - For a `.dkw` or `.dks` file, the list at its end is what is read (`members_stamp` in
   `decker-container/src/zipped.rs`): it has the checksum of each file in it, so the pictures need not be read.
+- A picture, or any other file the pages were made with, is told by its date alone. Typesetting notes each file it reads
+  (`decker-typeset/src/files_read.rs`), a look compares the dates, and the pages are made again when one changed, was
+  removed or has come.
 - A window whose field holds something it did not send yet says so (`Call::FieldHolds`), and the looks wait.
 
 ### Where it is in the code

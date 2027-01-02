@@ -34,6 +34,7 @@ mod echo;
 mod engine;
 mod exported;
 mod files;
+mod files_read;
 mod fonts;
 mod formatted;
 mod formulas;
@@ -78,6 +79,7 @@ pub use engine::{
 };
 pub use exported::{slides_for_export, slides_source_to_show, source_to_show, typeset_for_export, Exported};
 pub use files::{Files, FONTS_FOLDER};
+pub use files_read::FilesRead;
 pub use fonts::{
     as_wide, bundled_as_wide, families_for_formulas, families_for_text, missing_document_fonts, missing_fonts,
     missing_presentation_fonts, stand_in, MathFonts, MissingFont,

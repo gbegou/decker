@@ -44,6 +44,22 @@ export function slideLanguageChange(
 }
 
 /**
+ * The language a target has now of its own, which the list of languages ticks: `run` is that of the words
+ * selected. `null` when it has none: it is in that of what is around it.
+ */
+export function languageSet(
+  target: SlideLanguageTarget,
+  selection: SlideSelection | null,
+  run: string | null | undefined,
+  model: SlidesModel | null,
+): string | null {
+  if (target === "selection") return run || null;
+  if (target === "presentation") return model?.meta.language || "en";
+  const id = boxOf(selection);
+  return (id === null ? null : findElement(model, id)?.attrs.language) || null;
+}
+
+/**
  * The language at the caret, as the person should read it: that of the words, else of the
  * box, else of the presentation (`en` when it has none).
  */

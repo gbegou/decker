@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SlidesModel } from "../wire/SlidesModel";
 import type { SlideSelection } from "../wire/SlideSelection";
-import { boxOf, languageAtCaret, slideLanguageChange } from "./languageChoice";
+import { boxOf, languageAtCaret, languageSet, slideLanguageChange } from "./languageChoice";
 
 const caret: SlideSelection = {
   type: "Text",
@@ -26,6 +26,13 @@ describe("the language of a presentation's texts", () => {
     expect(languageAtCaret(null, "de", "en-GB")).toBe("de");
     expect(languageAtCaret(null, null, "en-GB")).toBe("en-GB");
     expect(languageAtCaret(null, null, "")).toBe("en");
+  });
+
+  it("is ticked in the list for what it was set for", () => {
+    expect(languageSet("presentation", null, "fr", model)).toBe("en-GB");
+    expect(languageSet("selection", caret, "fr", model)).toBe("fr");
+    // The box has none of its own: "Same as around it" is ticked.
+    expect(languageSet("box", caret, "fr", model)).toBeNull();
   });
 
   it("is set for words as a style, and only with a text selected", () => {

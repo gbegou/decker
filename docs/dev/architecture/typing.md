@@ -108,6 +108,18 @@ It follows the caret, not the scroll: who only reads, and clicks nowhere, is not
 **Only the pages on the screen have a picture.** The window says which it shows (`Call::Look`); the size of
 the others is told (`Delta::blank`), and their picture comes when they are looked at (`Event::Pages`).
 
+### Pictures on the pages
+
+The web view of Linux drops the thin lines of a photo or a plot drawn far smaller than it is. `Call::Look` therefore says
+also how many pixels of the screen a point of the page takes (`scale`, zoom and dense screens included), and the session
+sends each page with its photos and plots made for that (`ShownSize` in `decker-session/src/view.rs`, which uses
+`decker-typeset/src/small.rs` as the [views of slides](stage.md) do). The `scale` goes up by doubling
+(`pictureScale` in `ui/src/slides/width.ts`): most steps of the zoom ask nothing. When it changes, the pages with
+pictures are sent again as they are looked at, and the one before stays until then. What is sent for a key, the strips
+of an echo, is made for the same size.
+
+A PDF, a print and an export never see these pictures: they are made from the document and its files.
+
 How long all this takes, and how to measure it: [speed](../speed.md).
 
 ## A long document, by parts
