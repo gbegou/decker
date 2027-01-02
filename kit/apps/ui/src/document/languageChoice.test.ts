@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { blockOf, languageAt, languageChange } from "./languageChoice";
+import { blockOf, languageAt, languageChange, languageSet } from "./languageChoice";
 
 const at = (block: number, offset: number) => ({ block, part: { type: "Body" } as const, offset });
 const text = { type: "Text", value: { anchor: at(7, 1), focus: at(7, 4) } } as const;
@@ -26,4 +26,10 @@ test("the nearest language wins", () => {
   expect(languageAt(null, "de", "en-GB")).toBe("de");
   expect(languageAt(null, null, "en-GB")).toBe("en-GB");
   expect(languageAt(undefined, null, "")).toBe("en");
+});
+
+test("the list ticks the language set on its target, not one inherited", () => {
+  expect(languageSet("selection", "fr", "de")).toBe("fr");
+  expect(languageSet("paragraph", "fr", "de")).toBe("de");
+  expect(languageSet("selection", null, "de")).toBeNull();
 });
