@@ -10,7 +10,7 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import { FileBoxes } from "$ui/backend/boxes";
 import type { Listener } from "$ui/backend/backend";
 import { inPlace } from "$ui/backend/aside";
-import { exportFilter, exportTitle, fileFilter, libraryFilter, withExtension } from "$ui/backend/files";
+import { fileFilter, libraryFilter } from "$ui/backend/files";
 import { Pushes } from "$ui/backend/pushes";
 import { PICTURE_ENDINGS } from "$ui/slides/pictures";
 import { showLibrary } from "$ui/library/open.svelte";
@@ -137,11 +137,8 @@ export class TauriBackend implements LibraryBackend {
     return null;
   }
 
-  async chooseTarget(proposed: string, title = exportTitle(proposed)): Promise<string | null> {
-    // A file of a known format has its filter and its ending.
-    const { filters, extension } = exportFilter(proposed);
-    const path = await this.boxes.save(title, proposed, filters);
-    return path && extension ? withExtension(path, extension) : path;
+  chooseTarget(proposed: string, title?: string): Promise<string | null> {
+    return this.boxes.saveExport(proposed, title);
   }
 
   copy(text: string): Promise<void> {

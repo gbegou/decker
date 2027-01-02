@@ -40,3 +40,10 @@ test("pictures are looked for where the last one was, and exports still go besid
   await files.save("Export as PDF", "Note.pdf");
   expect(told.map(({ defaultPath }) => defaultPath)).toEqual(["/home/ana/gate", "/home/ana/Pictures", "/home/ana/gate/Note.pdf"]);
 });
+
+test("an export gets the ending of its format, and a folder gets none", async () => {
+  const { files, told } = boxes("/home/ana/Note", "/home/ana/slides");
+  expect(await files.saveExport("Talk.pdf")).toBe("/home/ana/Note.pdf");
+  expect(await files.saveExport("slides", "Choose where")).toBe("/home/ana/slides");
+  expect(told.map(({ title }) => title)).toEqual(["Export as PDF", "Choose where"]);
+});

@@ -3,7 +3,7 @@
   an export makes when nothing else is asked.
 -->
 <script lang="ts">
-    import { on } from "svelte/events";
+  import { on } from "svelte/events";
   import { editionHint, editionId, editionName, newEdition, tagsOf } from "../../document/editions.svelte";
   import { keptFields, unsentFields } from "../../document/kept.svelte";
   import { TAKEN } from "../../slides/editions";
@@ -44,7 +44,7 @@
 
   /** The id of the edition just added, whose name is to have the keyboard once it shows; `null` for none. */
   let added = $state<string | null>(null);
-  // A presentation gives its editions back a moment later than a document.
+  // The panel shows it at once, before the session has answered: the field is there once this drawing is done.
   $effect(() => {
     if (added === null || editions.at(-1)?.id !== added) return;
     [...(group?.querySelectorAll<HTMLInputElement>("[data-edition-name]") ?? [])].at(-1)?.focus();

@@ -1,5 +1,6 @@
 // The audience's window of decker Talk when the host answers late: a busy computer, or slides with
-// large photos. Whatever the delay, it must come to the slide the presenter shows, as it is now.
+// large photos. Whatever the delay, it must come to the slide the presenter shows, as it is now. And when the host
+// has no picture to give, the speaker is told, and the audience is not.
 
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
@@ -17,11 +18,14 @@ const momentOf = (page, name) => page.locator(`[data-screen=${name}]`).getAttrib
 /** A promise settled after some milliseconds. */
 const later = (wait) => new Promise((resolve) => setTimeout(resolve, wait));
 
-/** Opens the presenter's window and the audience's. Gives both pages, and what the host answers each (`heldWindows`). */
-async function openBoth(change = undefined) {
+/**
+ * Opens the presenter's window and the audience's. Gives both pages, and what the host answers each (`heldWindows`).
+ * `change` changes the presentation, `answers` what the host answers from the start.
+ */
+async function openBoth(change = undefined, answers = undefined) {
   let windows;
   const { page } = await rig.open(1, change, async (fresh) => {
-    windows = await heldWindows(fresh.context());
+    windows = await heldWindows(fresh.context(), answers);
   });
   const [audience] = await Promise.all([page.waitForEvent("popup"), page.locator("[data-command=openAudience]").click()]);
   await audience.waitForSelector("[data-screen=audience] img");
@@ -96,5 +100,48 @@ test("a picture that comes after a newer one does not take its place", async () 
   free();
   await later(500);
   assert.equal(await answerShown(), asked[1], "the last answer stays");
+  await page.context().close();
+});
+
+/** The host refuses the pictures of a slide, as when Typst stops on something in it, while `refuses` says so. */
+const refusing = (refuses) => (call, reply) =>
+  (call.type === "SlidesPresent" || call.type === "SlidesLayers") && refuses(call.value.slide) ? { type: "Failed", value: "unknown variable: oops" } : reply;
+
+test("a slide that cannot be drawn is told to the speaker, never to the audience", async () => {
+  // Every slide but the one asked first, which the talk starts on. From the start, as the next ones are asked ahead.
+  let first;
+  const { page, audience } = await openBoth(
+    undefined,
+    refusing((slide) => slide !== (first ??= slide)),
+  );
+  const notice = page.locator("[data-not-drawn]");
+  assert.equal(await notice.count(), 0);
+  await page.keyboard.press("End");
+  await notice.waitFor();
+  assert.match(await notice.innerText(), /could not be drawn/);
+  assert.equal(await momentOf(audience, "audience"), `${first}:0`, "the audience still sees the slide before");
+  assert.equal((await audience.locator("body").innerText()).trim(), "", "and no words");
+  // Back on a slide that can be drawn, the notice goes.
+  await page.keyboard.press("Home");
+  await notice.waitFor({ state: "detached" });
+  await page.context().close();
+});
+
+test("with one screen, a slide that cannot be drawn shows no words over the talk", async () => {
+  let windows;
+  const page = await rig.openAlone(async (fresh) => {
+    windows = await heldWindows(fresh.context());
+  });
+  const first = await momentOf(page, "alone");
+  let refused = 0;
+  windows[0].change = refusing(() => (refused += 1));
+  await page.keyboard.press("End");
+  await until(() => refused > 0, "the slide refused");
+  await later(300);
+  assert.equal(await momentOf(page, "alone"), first);
+  assert.equal((await page.locator("body").innerText()).trim(), "");
+  // The presenter's view, asked with V, says it.
+  await page.keyboard.press("v");
+  await page.locator("[data-not-drawn]").waitFor();
   await page.context().close();
 });

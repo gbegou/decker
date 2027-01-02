@@ -75,6 +75,10 @@ its middle.
 audience's window gets a new one with each move of the laser. In the desktop app the pictures do not come in the order
 they were asked, so one older than what is shown is dropped. `talk/e2e/late.test.mjs` holds the answers back to check both.
 
+**A slide that cannot be drawn.** When the host refuses a picture, or has none, the screen keeps the slide before and says so to
+its parent (`ondrawn`). Only the presenter's view listens, and puts a notice in its bar. The audience's window and the
+one-screen view have no such words: the audience never reads them.
+
 **The pointer and the ink.** The laser (L tapped, or held while pointing) sends where the
 mouse is on the slide of the presenter's view with the moment (`Presenting.pointer`, in
 thousandths of the slide's width and height, so it lands at the same place on any screen);
@@ -94,8 +98,8 @@ The notes are shown with their styles; a formula in them is shown as written, no
 
 **Presenting a PDF.** The host opens a PDF as a session of its own kind
 (`OpenedKind::Pdf`, `decker-host/src/talk.rs`), and gives each page as an SVG picture
-(`PdfPage`, `decker-typeset/src/pdf_pages.rs`; each view asks pictures of its own size, see "Each view has
-pictures of its own size" in [stage.md](stage.md)), like the pages of slides: the windows show
+(`PdfPage`, `decker-typeset/src/pdf_pages.rs`; each view asks
+[pictures of its own size](small-pictures.md)), like the pages of slides: the windows show
 both the same way, and nothing of a PDF engine runs in the page. The pages are read and
 drawn by **hayro** and **hayro-svg** (pure Rust, Apache-2.0), already in the build as the
 PDF reader of Typst: no C library, no JavaScript worker, nothing fetched (fonts and CMaps

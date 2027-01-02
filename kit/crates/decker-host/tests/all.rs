@@ -31,6 +31,7 @@ mod two_people;
 mod two_people_files;
 mod values;
 mod ways_out;
+mod whole_pictures;
 mod wire;
 mod word;
 

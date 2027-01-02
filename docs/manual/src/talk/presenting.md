@@ -16,6 +16,9 @@ single screen, you see what your audience sees; press **V** for the presenter vi
 It shows the current slide, what comes with the next [click](../glossary.md#click), your notes, the time of day, and how long you've been
 talking.
 
+If decker can't draw a slide, the presenter view tells you, and your audience keeps seeing the slide before it. Go on to the next one, or
+correct the slide in decker Stage.
+
 ## Getting around
 
 | | |

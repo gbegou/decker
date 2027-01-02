@@ -47,6 +47,11 @@
     videoAddress?: (source: string) => string | null;
     /** Where the speaker points, drawn as a red dot; `null` for no dot. */
     pointer?: Pointer | null;
+    /**
+     * Told whether the moment wanted can be drawn: `false` when its question came back with nothing (Typst refuses
+     * the slide), and the slide before stays. `true` again as soon as something is asked.
+     */
+    ondrawn?: (drawn: boolean) => void;
     /** A name for the test that finds it. */
     name: string;
   }
@@ -60,6 +65,7 @@
     transitions = false,
     videoAddress = () => null,
     pointer = null,
+    ondrawn = () => undefined,
     name,
   }: Props = $props();
 
@@ -112,11 +118,17 @@
     if (now && of && now.slide === of && now.wide === width && typeof now.drawn !== "string") {
       shownAsk = ask;
       sheets = [...untrack(() => sheets).slice(0, -1), { ...now, moment: asked }];
+      ondrawn(true);
       return;
     }
-    void drawing(asked, of, width).then((drawn) => {
-      if (!drawn) return;
+    ondrawn(true);
+    // A question that fails is as one without an answer: why it failed is in the log (diagnosis/calls.ts).
+    void drawing(asked, of, width).catch(() => null).then((drawn) => {
       const wanted = asked.slide === wantedSlide && asked.click === wantedClick && width === wide;
+      if (!drawn) {
+        if (wanted && ask === lastAsk) ondrawn(false);
+        return;
+      }
       if (wanted && ask > shownAsk) {
         shownAsk = ask;
         put(asked, of, drawn, width);

@@ -17,12 +17,13 @@ import { readImage, readText, writeText } from "@tauri-apps/plugin-clipboard-man
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { FileBoxes } from "$ui/backend/boxes";
 import { pngOf } from "$ui/backend/clipboard";
-import { exportFilter, exportTitle, fileFilter, folderFilter, PRESENTATION_FILE, withExtension } from "$ui/backend/files";
+import { fileFilter, folderFilter, PRESENTATION_FILE, withExtension } from "$ui/backend/files";
 import { inPlace } from "$ui/backend/aside";
 import { passDrops, refuseStrayDrops } from "$ui/backend/dropped";
 import { Closing } from "$ui/backend/closing";
 import type { HandedFiles } from "$ui/backend/handed";
 import { Pushes } from "$ui/backend/pushes";
+import { PICTURE_ENDINGS } from "$ui/slides/pictures";
 import { say } from "$ui/words/words";
 
 /** The backend of the app's window: Tauri's commands, events and dialogs. */
@@ -138,7 +139,7 @@ export class TauriBackend implements Backend {
 
   async choosePicture(): Promise<string | null> {
     // The kinds of pictures the typesetter reads.
-    const pictures = fileFilter("file.pictures", "png", "jpg", "jpeg", "gif", "webp", "svg", "pdf");
+    const pictures = fileFilter("file.pictures", ...PICTURE_ENDINGS);
     return this.boxes.open({ title: say("file.choosePicture"), filters: [pictures] });
   }
 
@@ -164,11 +165,8 @@ export class TauriBackend implements Backend {
     return this.boxes.open({ title: say("file.choosePresentation"), filters: [all, ...kinds] });
   }
 
-  async chooseTarget(proposed: string, title = exportTitle(proposed)): Promise<string | null> {
-    // A file of a known format (PDF, PowerPoint) has its filter and its ending.
-    const { filters, extension } = exportFilter(proposed);
-    const path = await this.boxes.save(title, proposed, filters);
-    return path && extension ? withExtension(path, extension) : path;
+  chooseTarget(proposed: string, title?: string): Promise<string | null> {
+    return this.boxes.saveExport(proposed, title);
   }
 
   async openAddress(address: string): Promise<void> {

@@ -33,10 +33,12 @@
     videoAddress?: (source: string) => string | null;
     /** What is put over the slide, in the slide's box (the presenter's pen, the links). */
     over?: Snippet;
+    /** Told whether the moment can be drawn (see `Screen`): the speaker's view says so, the audience's never does. */
+    ondrawn?: (drawn: boolean) => void;
     /** A name for the test that finds it. */
     name: string;
   }
-  let { deck, moment, cover = "Nothing", strokes = [], pointer = null, transitions = false, videoAddress, over, name }: Props =
+  let { deck, moment, cover = "Nothing", strokes = [], pointer = null, transitions = false, videoAddress, over, ondrawn, name }: Props =
     $props();
 
   let width = $state(0);
@@ -60,6 +62,7 @@
     {pointer}
     {transitions}
     {videoAddress}
+    {ondrawn}
   />
   {#if cover === "Nothing" && moment}
     <div
