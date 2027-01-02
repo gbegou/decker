@@ -80,7 +80,7 @@ async function files() {
 
     // A box left with Escape changes nothing.
     await person.fileBox(() => person.press(app, "ctrl+o"), null);
-    assert.match(await app.run("return document.title"), /^Copie/);
+    assert.match(await app.run("return document.title"), /^Dossier/);
     await person.fileBox(() => person.press(app, "ctrl+o"), join(folder, "Été.dkw"));
     await person.windowCalled("Été — decker Write");
     await app.until(PAGE, "the page of the document opened");
