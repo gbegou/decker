@@ -5,11 +5,13 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { isFitted } from "../../ui/e2e/pictures.mjs";
+import { png } from "../../ui/smoke/person.mjs";
 import { start, until } from "./harness.mjs";
 
 const decker = process.env.DECKER ?? fileURLToPath(new URL("../../../target/debug/decker", import.meta.url));
@@ -150,6 +152,22 @@ test("what an assistant proposes waits in the panel, and comments go both ways",
   await call("comment", { document: folder, reply_to, text: "Cut in two?" });
   await page.getByLabel("Comment", { exact: true }).getByText("Cut in two?").waitFor();
   program.stdin.end();
+});
+
+test("a proposal is drawn with pictures for the size of the panel", async () => {
+  // The picture of the sample, much larger than the panel.
+  const { page, folder } = await rig.open(1, (_, folder) => writeFile(join(folder, "tank.png"), png(3000, 1875)));
+  await until(async () => (await page.locator("[data-slide-item]").count()) === 3, "three slides");
+  const call = assistant(folder);
+  const edits = [{ op: "replace_text", find: "In the tank", with: "In a tank" }];
+  const proposed = await call("edit_presentation", { document: folder, label: "Another title", edits, propose: true });
+  assert.ok(!proposed.isError, JSON.stringify(proposed));
+  const drawn = page.locator("[data-proposal] img");
+  await drawn.waitFor();
+  // A picture that is replaced while it is read is looked at again.
+  await until(() => isFitted(drawn).catch(() => false), "the slide as proposed, made for its size");
+  program.stdin.end();
+  await page.close();
 });
 
 test("a change of the theme is proposed, shown with its fields and a slide, and made when accepted", async () => {

@@ -20015,12 +20015,20 @@ msgid "Change element"
 msgstr "Modifier l’élément"
 
 #: decker-slides/src/edit/fields.rs
-msgid "This slide has no layout. Apply a layout first."
-msgstr "Cette diapositive n’a pas de disposition. Appliquez-en une d’abord."
-
-#: decker-slides/src/edit/fields.rs
 msgid "The layout already has this field."
 msgstr "La disposition a déjà ce champ."
+
+#: decker-slides/src/edit/fields.rs
+msgid "The theme of this layout already has this field."
+msgstr "Le thème de cette disposition a déjà ce champ."
+
+#: decker-slides/src/edit/fields.rs
+msgid "The slide already has this field."
+msgstr "La diapositive a déjà ce champ."
+
+#: decker-slides/src/edit/fields.rs
+msgid "This slide has no layout. Apply a layout first."
+msgstr "Cette diapositive n’a pas de disposition. Appliquez-en une d’abord."
 
 #: decker-slides/src/edit/fields.rs
 msgid "Insert field"

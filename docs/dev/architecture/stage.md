@@ -306,6 +306,11 @@ picture is never made larger, and a photo stays a JPEG.
   (`ui/src/talk/presentationDeck.svelte.ts`, `pdfDeck.svelte.ts`).
 - The calls that make pictures may be slow, and stand aside of the order of the other calls of a window
   (`ui/src/backend/aside.ts`).
+- The pages of decker Write get theirs in another way: see [Pictures on the pages](typing.md#pictures-on-the-pages).
+
+**A new shape is seen on its slide.** It has the accent of the theme, unless that is lost on the background (less than 2
+to 1): then the accent made lighter or darker, still a color of the theme (`Look::accent_shown` in
+`decker-slides/src/look.rs`).
 
 What happens is worked out once, in the shared front end (`ui/src/slides/timeline.ts`):
 `playsOf` gives the changes of a click with their start and length (the steps in their

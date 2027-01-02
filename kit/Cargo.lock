@@ -1295,6 +1295,7 @@ dependencies = [
 name = "decker-session"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "decker-container",
  "decker-corpus",
  "decker-disk",
@@ -1307,6 +1308,7 @@ dependencies = [
  "decker-spell",
  "decker-text",
  "decker-typeset",
+ "image",
  "log",
  "proptest",
  "roxmltree 0.21.2",

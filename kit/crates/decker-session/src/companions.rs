@@ -19,7 +19,9 @@ use decker_science::notations::{flat_name, Problem, NOTATIONS_FILE};
 use decker_science::values::{Wrong, VALUES_FILE};
 use decker_science::{BibFile, NotationSet, Values};
 use decker_slides::Presentation;
-use decker_typeset::{readable_bib, Earlier, Engine, Files, Mended, Options, UserTemplate, DEFINITIONS_FILE};
+use decker_typeset::{
+    readable_bib, Earlier, Engine, Files, FilesRead, Mended, Options, UserTemplate, DEFINITIONS_FILE,
+};
 
 use crate::copied::CopyOf;
 use crate::folder::Folder;
@@ -85,6 +87,8 @@ pub struct Companions {
     reads: u64,
     /// What [`Companions::options_for`] gave last, with what it is for.
     options: Mutex<Option<(For, Options)>>,
+    /// The files of the folder that typesetting read: the pictures, and what the document's own code opens.
+    read: Arc<FilesRead>,
 }
 
 /// What to do about something decker does not know in a file.
@@ -449,11 +453,17 @@ impl Companions {
     /// The files Typst may read: those of the folder, with the mended copies in the
     /// place of the bibliography files it would refuse.
     pub fn files(&self, folder: &Folder) -> Files {
-        let mut files = Files::folder(folder.path());
+        let mut files = Files::folder(folder.path()).noted_in(Arc::clone(&self.read));
         for bibliography in self.bibliography.iter().filter(|bibliography| bibliography.mended) {
             files = files.with(&bibliography.name, bibliography.text.clone().into_bytes());
         }
         files
+    }
+
+    /// Whether a picture of the pages, or another file they were made with, is not the one that was read any
+    /// more: someone replaced it outside decker. Said once for each change.
+    pub fn pictures_changed(&self) -> bool {
+        self.read.changed()
     }
 
     /// The same for a document in a citation style, which may need more of its entries in words.

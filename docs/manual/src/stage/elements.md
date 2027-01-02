@@ -21,7 +21,7 @@ slide it lands on top. It's already selected, so you can drag it right away.
 | **Outline**, **Bibliography** | Your sections, or the entries you cite. decker keeps them up to date. |
 | **Picture credits** | Who made each [picture](#captions-and-credits), and which slides it's on. |
 | **List of symbols** | The [notations](notations.md) your formulas use, with their meanings and units. |
-| **Slide number**, **Date**, **Footer** | You'll usually want these in a [theme](layouts.md), once for all your slides. |
+| **Slide number**, **Date**, **Footer** | decker puts them on the slide's layout, so every slide that uses it gets them. If the layout or its [theme](layouts.md) has one already, decker tells you and adds nothing. |
 
 ## Changing an element
 
@@ -48,6 +48,12 @@ comes. Slide backgrounds can have gradients as well.
 Check **Outline** to draw a line around a shape, a text box or a table's cells, or to change a line or an arrow. Under
 its colors, you set its width in points and its style: solid, dashed, dotted or dash-dotted. Wider lines get
 longer dashes.
+
+### Pictures you change in another program
+
+decker copies your picture into the presentation. If you keep the presentation as a
+[folder](../files.md#a-folder-instead-of-a-file) and write a new version of the file there, for example by running your
+plotting script again, the slide shows it right away.
 
 ### Pictures on a dark slide
 
@@ -110,7 +116,7 @@ own color.
 ## Plots
 
 **Insert, Plot** makes a plot of two functions with the cetz-plot package. Edit the code in the panel and the plot
-follows.
+follows. If you resize its box, the plot is drawn again at the new size.
 
 ![A plot and its code](../images/stage-plot.png)
 

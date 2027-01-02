@@ -3,7 +3,8 @@
 // A picture far larger than its view is drawn badly by the web view of Linux: it takes one pixel
 // here and there, and the thin lines of a plot fall between them. Every view of a slide (the
 // canvas, the slide of a talk, a thumbnail) therefore asks the host for a picture of its own size
-// (`width` in the calls; crates/decker-typeset/src/small.rs).
+// (`width` in the calls; crates/decker-typeset/src/small.rs). The pages of decker Write, which are
+// not all of one width, say how large a point of them is (`scale`).
 
 import { devicePixelRatio } from "svelte/reactivity/window";
 
@@ -22,4 +23,13 @@ const NARROWEST = 200;
 export function pictureWidth(shown: number, density = devicePixelRatio.current ?? 1): number {
   const steps = Math.ceil(Math.log2((shown * density) / NARROWEST));
   return NARROWEST * 2 ** Math.max(0, steps);
+}
+
+/**
+ * How many pixels of the screen to make the pictures of a page for, for each point of it, when a point
+ * takes `shown` pixels of the window: the first of 1, 2, 4... (or a half, a quarter...) that is enough, for
+ * the reasons `pictureWidth` gives.
+ */
+export function pictureScale(shown: number, density = devicePixelRatio.current ?? 1): number {
+  return 2 ** Math.ceil(Math.log2(shown * density));
 }

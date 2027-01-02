@@ -183,6 +183,11 @@ pub enum Call {
         first: usize,
         /// The last page shown; the same as `first` when there is one.
         last: usize,
+        /// How many pixels of the screen a point of them takes: the photos and the plots in the pages
+        /// are made for that size, as thin lines are lost in one drawn much smaller than it is. Left
+        /// out, they come whole.
+        #[serde(default)]
+        scale: Option<f64>,
     },
     /// What is selected and what can be undone at this moment, once everything asked before
     /// is done, without waiting for the pages. Answered by [`Reply::Now`]. A window asks it

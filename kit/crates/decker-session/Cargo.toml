@@ -46,6 +46,9 @@ proptest = "1"
 decker-corpus.workspace = true
 # The process where the Typst code of a document runs first (the example `speed`).
 decker-host.workspace = true
+# Pictures to put in the documents, and to read on their pages.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+base64 = "0.22"
 
 [lints]
 workspace = true

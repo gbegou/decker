@@ -14,7 +14,7 @@ use decker_doc::{BlockKind, Diagnostic, Document, Place};
 use decker_typeset::{hint_for_name, too_wide, typeset_showing, Engine, Files, Ground, Options, Typeset, WrongFormula};
 
 use crate::letters::{letters_said, place_in};
-use crate::view::{file_problem, looked, missing_font_diagnostics, Told};
+use crate::view::{file_problem, looked, missing_font_diagnostics, ShownSize, Told};
 
 /// One state of a document and its files: two pages typeset from the same state are the same.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -44,6 +44,8 @@ pub(crate) struct Before {
     pub(crate) told: Vec<Told>,
     /// The pages it looks at.
     pub(crate) look: Option<(usize, usize)>,
+    /// How large it shows them.
+    pub(crate) size: ShownSize,
 }
 
 /// A document to typeset whole.
@@ -72,6 +74,8 @@ pub(crate) struct Laid {
     pub(crate) prints: Vec<u128>,
     /// The pictures of those the window looks at and does not have, by rank.
     pub(crate) drawn: HashMap<usize, String>,
+    /// The size those were made for.
+    pub(crate) size: ShownSize,
 }
 
 /// What came out of a run.
@@ -115,14 +119,14 @@ impl Job {
     /// Also when the document's own Typst code takes long to be tried elsewhere: the pages are then without it.
     pub(crate) fn run_showing(self, engine: &Engine, early: Option<&(dyn Fn(Early) + Sync)>) -> Whole {
         let (Some(early), Some(patience)) = (early, self.files.patience()) else { return self.run_once(engine, early) };
-        let Before { ground, told, look } = &self.before;
+        let Before { ground, told, look, size } = &self.before;
         let meanwhile = Job {
             number: self.number,
             state: self.state,
             document: self.document.clone(),
             files: self.files.again_in_a_hurry(),
             options: self.options.clone(),
-            before: Before { ground: ground.clone(), told: told.clone(), look: *look },
+            before: Before { ground: ground.clone(), told: told.clone(), look: *look, size: size.clone() },
         };
         let revision = self.state.revision;
         let show = || {
@@ -175,11 +179,9 @@ fn laid(done: Typeset, document: Document, before: &Before) -> Laid {
     let compiled = &done.compiled;
     let prints: Vec<u128> = (0..compiled.page_count()).filter_map(|page| compiled.page_fingerprint(page)).collect();
     let known = |index: usize| before.told.get(index).is_some_and(|told| told.drawn && told.print == prints[index]);
-    let drawn = (0..prints.len())
-        .filter(|index| looked(before.look, *index) && !known(*index))
-        .filter_map(|index| Some((index, compiled.svg(index)?)))
-        .collect();
-    Laid { ground: Arc::new(Ground::new(done, document)), prints, drawn }
+    let wanted: Vec<usize> = (0..prints.len()).filter(|index| looked(before.look, *index) && !known(*index)).collect();
+    let drawn = before.size.drawn(compiled, &wanted);
+    Laid { ground: Arc::new(Ground::new(done, document)), prints, drawn, size: before.size.clone() }
 }
 
 /// What the typesetter has to say about a run: the blocks it set aside, the notations

@@ -22,6 +22,7 @@
   import { drawn } from "../document/sheet";
   import { caretOf, underlines, visiblePages } from "../document/spelling";
   import { isPicture } from "../slides/pictures";
+  import { pictureScale } from "../slides/width";
   import type { LabelMark } from "../wire/LabelMark";
   import type { TitlePart } from "../wire/TitlePart";
   import { say } from "../words/words";
@@ -117,6 +118,10 @@
 
   /** The pages on screen, first and last; `null` until measured. Only these get red lines. */
   let visible: [number, number] | null = $state(null);
+  /** For how many pixels a point the pictures of the pages are to be made: it changes now and then with the zoom. */
+  const sized = $derived(pictureScale(scale));
+  /** The same as last asked; 0 before the first time. */
+  let asked = 0;
   /** Whether a measure of the visible pages is already waiting for the next frame. */
   let measuring = false;
 
@@ -134,19 +139,22 @@
       // A page and a half more than the window shows, so that scrolling meets lines already drawn.
       const next = visiblePages(sheets, area.scrollTop, area.clientHeight, area.clientHeight / 2);
       reading = visiblePages(sheets, area.scrollTop + area.clientHeight / 2, 0, PAGE_GAP)?.[0] ?? 0;
-      if (next?.[0] === visible?.[0] && next?.[1] === visible?.[1]) return;
-      visible = next;
-      if (next) document.look(next[0] - 1, next[1] + 1);
+      const same = next?.[0] === visible?.[0] && next?.[1] === visible?.[1];
+      if (same && sized === asked) return;
+      if (!same) visible = next;
+      asked = sized;
+      if (next) document.look(next[0] - 1, next[1] + 1, sized);
     });
   }
 
   /** Whether a page is on the screen, or next to one that is: only those are drawn. */
   const near = (index: number): boolean => visible === null || (index >= visible[0] - 1 && index <= visible[1] + 1);
 
-  // The visible pages are measured again when the pages or the zoom change.
+  // The visible pages are measured again when the pages or the zoom change, or the window is on a sharper screen.
   $effect(() => {
     void document.pages.length;
     void scale;
+    void sized;
     measure();
   });
 

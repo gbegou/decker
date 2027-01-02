@@ -457,6 +457,7 @@ impl Worker {
                 // It changes nothing here: the window asks the person.
                 return self.emit(Event::FileChanged(Vec::new()));
             }
+            self.open.files_changed();
             self.stale = true;
             self.emit(Event::Outside(outside));
         }

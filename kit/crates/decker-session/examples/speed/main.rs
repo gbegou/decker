@@ -172,7 +172,7 @@ impl Watched {
         // The window scrolls there.
         let at = Position::body(block, offset);
         let page = self.session.ask(move |open| Some(open.view().geometry()?.caret(&at)?.page)).flatten().unwrap_or(0);
-        self.session.send(Request::Look { first: page.saturating_sub(1), last: page + 1 });
+        self.session.send(Request::Look { first: page.saturating_sub(1), last: page + 1, scale: None });
     }
 }
 
@@ -213,7 +213,7 @@ fn open_in(folder: tempfile::TempDir, file: &str) -> Result<Opened, Box<dyn Erro
         let _ = says.send((Instant::now(), event));
     })?;
     // A window shows two pages or so.
-    session.send(Request::Look { first: 0, last: 2 });
+    session.send(Request::Look { first: 0, last: 2, scale: None });
     let watched = Watched { session, events, _folder: folder };
     let (at, _) = watched.events.recv_timeout(PATIENCE)?;
     let first = at.duration_since(start).as_secs_f64() * 1e3;

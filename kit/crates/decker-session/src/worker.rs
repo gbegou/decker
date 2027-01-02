@@ -388,7 +388,7 @@ impl Worker {
                     self.stale = true;
                 }
             }
-            Request::Look { first, last } => self.look(first, last),
+            Request::Look { first, last, scale } => self.look(first, last, scale),
             Request::Typeset(typeset) => self.typeset(typeset),
             Request::Begun(begun) => self.begun(*begun),
             Request::ShowAll => {
@@ -444,8 +444,8 @@ impl Worker {
     }
 
     /// Notes which pages the window shows, and sends the pictures it lacks.
-    fn look(&mut self, first: usize, last: usize) {
-        let pages = self.open.look(first, last);
+    fn look(&mut self, first: usize, last: usize, scale: Option<f64>) {
+        let pages = self.open.look(first, last, scale);
         if !pages.is_empty() {
             self.emit(Event::Pages(pages));
         }
