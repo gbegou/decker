@@ -35,8 +35,7 @@ Presentation remotes work too, because they send the same keys. Press **F1** to 
 
 ![Keyboard shortcuts in decker Talk](../images/talk-keys.png)
 
-If the wrong window is on the projector, press **S** to swap them. decker remembers this for the next time you use the same
-screens. If you've closed your audience's window, click
+If the wrong window is on the projector, press **S** to swap them. If you've closed your audience's window, click
 **Audience window** to open it again.
 
 ## The time and your notes
