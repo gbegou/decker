@@ -36,6 +36,17 @@ async function press(page, key) {
   return momentOf(page, "current");
 }
 
+/**
+ * Waits until the audience sees what the presenter does, and the presenter's own screen shows another moment than
+ * `before`. The place the presenter reads changes at the key, the slide on each screen once its picture has come:
+ * so both screens are read each time, and neither is taken for the end of the move.
+ */
+const bothLeft = (page, audience, before, what) =>
+  until(async () => {
+    const now = await momentOf(page, "current");
+    return now !== before && (await momentOf(audience, "audience")) === now ? now : null;
+  }, what);
+
 /** Waits until the place reads as given. */
 const placeIs = (page, wanted) => until(async () => (await placeOf(page)) === wanted, `the place "${wanted}"`);
 
@@ -223,15 +234,14 @@ test("another edition is presented, in the audience's window too", async () => {
   await page.keyboard.press("Escape");
   await choose("Short version");
   await placeIs(page, "Slide 1 of 4");
+  const first = await momentOf(page, "current");
   await page.keyboard.press("End");
   await placeIs(page, "Slide 4 of 4");
-  const last = await momentOf(page, "current");
-  await until(async () => (await momentOf(audience, "audience")) === last, "the audience at the last slide");
+  const last = await bothLeft(page, audience, first, "the audience at the last slide");
   // The slide of the handout is in it, and has a page in both windows.
-  await press(page, "ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
   await placeIs(page, "Slide 3 of 4");
-  const third = await momentOf(page, "current");
-  await until(async () => (await momentOf(audience, "audience")) === third, "the audience at the third");
+  await bothLeft(page, audience, last, "the audience at the third");
   await until(() => audience.locator("[data-screen=audience] img").count(), "its picture");
   // Back in the talk, which has not this slide: the first shows.
   await choose("Talk");
