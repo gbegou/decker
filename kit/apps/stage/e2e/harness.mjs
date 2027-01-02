@@ -72,7 +72,7 @@ export async function start({ env = {} } = {}) {
       page.on("pageerror", (error) => {
         throw error;
       });
-      await prepare(page);
+      await prepare(page, folder);
       await page.goto(`${address}?serve=${servePort}&addresses=keep&open=${encodeURIComponent(folder)}`);
       await page.waitForSelector(".sheet img");
       return { page, file: join(folder, "presentation.toml"), folder };

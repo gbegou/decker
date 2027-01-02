@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { after, before, test } from "node:test";
-import { isSmall, pictureIn } from "../../ui/e2e/pictures.mjs";
+import { isFitted, pictureIn } from "../../ui/e2e/pictures.mjs";
 import { png } from "../../ui/smoke/person.mjs";
 import { start, until } from "./harness.mjs";
 
@@ -67,42 +67,48 @@ test("a page with a picture is drawn, and the picture is smooth", async () => {
   const svg = await shown.last().evaluate(async (img) => (await fetch(img.src)).text());
   assert.match(svg, /image-rendering: auto"/);
   assert.doesNotMatch(svg, /pixelated/);
-  // Whole there, and small in the strip and, one page before, as the next one.
-  assert.equal((await pictureIn(shown.last())).pixels, 1600);
-  await until(() => isSmall(page.locator("[data-strip-slide='3'] img")), "a small picture in the strip");
+  // Made for the size of each view: there, in the strip and, one page before, as the next one.
+  await until(() => isFitted(shown.last()), "a picture made for the page shown");
+  await until(() => isFitted(page.locator("[data-strip-slide='3'] img")), "a small picture in the strip");
   await page.keyboard.press("ArrowLeft");
   await placeIs(page, "Page 2 of 3");
-  await until(() => isSmall(page.locator("[data-screen=next] img").last()), "a small picture of the next page");
+  await until(() => isFitted(page.locator("[data-screen=next] img").last()), "a small picture of the next page");
   await page.close();
 });
 
-test("the small views of a presentation have small pictures, and the slide shown has them whole", async () => {
+test("the slide shown, the next one and the audience have pictures made for their size", async () => {
   // The slide with the picture is in the talk here, and the picture appears at a click: the slide is in layers.
   const steps = "radius = 0.1\n\n[[slides.elements.steps]]\nopacity = 0.0\n\n[[slides.elements.steps]]\nat = 1\nopacity = 1.0\n";
   const { page } = await rig.open(1, async (folder, toml) => {
     await writeFile(join(folder, "tank.png"), png(1600, 1000));
     return toml.replace('only = ["handout"]\n', "").replace("radius = 0.1\n", steps);
   });
-  /** How wide the picture of the slide is on a screen: that of the first layer that has one; 0 when none has. */
-  const pixels = async (name) => {
-    for (const image of await page.locator(`[data-screen=${name}] [data-layer-element] img`).all()) {
-      const found = await pictureIn(image).catch(() => null);
-      if (found) return found.pixels;
+  /** The layer of a screen that has the picture; `null` when none has. */
+  const pictured = async (window, name) => {
+    for (const image of await window.locator(`[data-screen=${name}] [data-layer-element] img`).all()) {
+      if (await pictureIn(image).catch(() => null)) return image;
     }
-    return 0;
+    return null;
   };
   await until(() => page.locator("[data-strip-slide='2'] img").count(), "the strip");
   // The clicks of the second slide, until the third is next.
   await page.keyboard.type("2");
   await page.keyboard.press("Enter");
   await until(async () => {
-    const width = await pixels("next");
-    if (width === 0) await page.keyboard.press("ArrowRight");
-    return width > 0 && width < 800;
+    const image = await pictured(page, "next");
+    if (!image) await page.keyboard.press("ArrowRight");
+    return image && (await isFitted(image));
   }, "a small picture of the next slide");
   await page.keyboard.type("3");
   await page.keyboard.press("Enter");
-  await until(async () => (await pixels("current")) === 1600, "the picture whole on the slide shown");
+  /** Whether the picture of a screen is made for it; the picture may be another one by the time it is looked at. */
+  const fitted = async (window, name) => isFitted(await pictured(window, name)).catch(() => false);
+  await until(() => fitted(page, "current"), "a picture made for the slide shown");
+  const audience = await openAudience(page);
+  for (const [width, height] of [[640, 360], [2560, 1440]]) {
+    await audience.setViewportSize({ width, height });
+    await until(() => fitted(audience, "audience"), `a picture made for a screen of ${width} pixels`);
+  }
   await page.close();
 });
 

@@ -130,9 +130,9 @@
       <section class="next" aria-label={say("talk.next")}>
         <h2>{talk.frozen ? say("talk.audienceSees") : say("talk.next")}</h2>
         {#if talk.frozen}
-          <div class="box"><TalkScreen name="frozen" small {deck} moment={talk.frozen} strokes={talk.audienceStrokes} /></div>
+          <div class="box"><TalkScreen name="frozen" {deck} moment={talk.frozen} strokes={talk.audienceStrokes} /></div>
         {:else if talk.next}
-          <div class="box"><TalkScreen name="next" small {deck} moment={talk.next} /></div>
+          <div class="box"><TalkScreen name="next" {deck} moment={talk.next} /></div>
         {:else}
           <p class="end" data-end>{say("talk.end")}</p>
         {/if}

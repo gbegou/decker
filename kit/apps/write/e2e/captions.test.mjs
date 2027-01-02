@@ -84,6 +84,20 @@ test("one reference has a form of its own, shown as it prints there, and can nam
   await page.close();
 });
 
+test("the panel of a code listing has the caption and the label before the code", async () => {
+  // The code is long: with a second panel open, what is under it is out of sight.
+  const { page } = await rig.open("# Sea\n\n```python\nprint(1)\n```\n\n: The tide {#lst:tide}\n\nAfter.\n");
+  await page.getByRole("button", { name: /Sea$/ }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("F4");
+  const panel = page.locator("[data-pane=inspector]");
+  await panel.locator("textarea.code").waitFor();
+  const names = await panel.locator("label > span:first-child").allInnerTexts();
+  assert.deepEqual(names, ["Language", "Caption", "Label", "Code"]);
+  await page.close();
+});
+
 test("the panel of a cross-reference that was closed stays closed when the layout changes", async () => {
   const { page } = await rig.open(TEXT);
   await page.getByRole("button", { name: /Cuve$/ }).click();

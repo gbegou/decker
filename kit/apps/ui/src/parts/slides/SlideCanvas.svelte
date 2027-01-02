@@ -50,23 +50,25 @@
   const last = $derived(presentation.clicks);
   const click = $derived(presentation.viewedClick);
 
+  /** The width the pictures of the slide are asked for; 0 before the canvas has said. */
+  let wide = $state(0);
   /** The layers drawn, of the slide as it was at a revision. */
   let drawn = $state.raw<{ slide: Slide; held: HeldLayers; revision: number } | null>(null);
   onDestroy(() => drawn && release(drawn.held));
 
-  // The layers are asked when a click is first viewed and after each change of the slide;
-  // those before stay until they come.
+  // The layers are asked when a click is first viewed, after each change of the slide, and for
+  // another zoom; those before stay until they come.
   $effect(() => {
-    const [asked, viewed, revision] = [slide, click !== null, presentation.modelRevision];
-    if (!asked || !viewed) {
+    const [asked, viewed, revision, width] = [slide, click !== null, presentation.modelRevision, wide];
+    if (!asked || !viewed || width === 0) {
       take(null);
       return;
     }
-    void presentation.layers(asked.id).then(async (found) => {
+    void presentation.layers(asked.id, width).then(async (found) => {
       if (!found) return;
       const held = hold(found);
       await drawable(held);
-      if (asked === slide && click !== null) take({ slide: asked, held, revision });
+      if (asked === slide && click !== null && width === wide) take({ slide: asked, held, revision });
       else release(held);
     });
   });
@@ -122,7 +124,7 @@
 {/snippet}
 
 <div class="canvas">
-  <div class="slide"><Canvas bind:this={canvas} {source} {zoom} {oncontext} {onmenu} {onleave} {snapping} places={placeholdersOf(presentation.model, presentation.design)} marks={marks} over={pathTool ? pathLayer : undefined} /></div>
+  <div class="slide"><Canvas bind:this={canvas} bind:wide {source} {zoom} {oncontext} {onmenu} {onleave} {snapping} places={placeholdersOf(presentation.model, presentation.design)} marks={marks} over={pathTool ? pathLayer : undefined} /></div>
   {#if last > 0}
     <div class="clicks" role="toolbar" aria-label={say("clicks.title")} data-clicks={click ?? "all"}>
       <button type="button" aria-pressed={click === null} data-view-click="all" data-tip={say("clicks.allHint")} onclick={() => presentation.viewClick(null)}>

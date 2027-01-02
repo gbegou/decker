@@ -21,7 +21,7 @@
   import type { OpenPresentation } from "../../slides/open.svelte";
   import { findSlide } from "../../slides/model";
   import { SlideImages } from "../../slides/pages";
-  import { Thumbnails } from "../../slides/thumbnails.svelte";
+  import { FittedPages } from "../../slides/fittedPages.svelte";
   import { pictureWidth } from "../../slides/width";
   import { clicksOf } from "../../slides/present";
   import { afterSorterClick, chosenSlides } from "../../slides/selection";
@@ -98,7 +98,7 @@
 
   const images = new SlideImages();
   onDestroy(() => images.clear());
-  const thumbnails = new Thumbnails((slide, width) => presentation.thumbnail(slide, width));
+  const thumbnails = new FittedPages((slide, width) => presentation.pageFor(slide, width));
   /** How wide a slide is in the list, in pixels; 0 until it is laid out. */
   let shown = $state(0);
 

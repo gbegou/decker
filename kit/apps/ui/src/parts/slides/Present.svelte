@@ -79,8 +79,8 @@
   }}
 >
   <Screen
-    present={(slide, click) => presentation.present(slide, click)}
-    layers={(slide) => presentation.layers(slide)}
+    present={(slide, click, width) => presentation.present(slide, click, width)}
+    layers={(slide, width) => presentation.layers(slide, width)}
     {moment}
     slide={findSlide(model, moment?.slide ?? null)}
     size={presentation.size}

@@ -707,20 +707,20 @@ slide: SlideId,
  */
 click: number, 
 /**
- * How many pixels wide the slide is shown, for a small view: the pictures in it are then
- * brought down to that size. Left out: whole.
+ * How many pixels wide the slide is shown: the pictures in it are then brought down to
+ * that size. Left out: whole.
  */
-width?: number, } } | { "type": "SlidesThumbnail", "value": { 
+width?: number, } } | { "type": "SlidesFitted", "value": { 
 /**
  * The session of the presentation.
  */
 session: SessionId, 
 /**
- * The slide to show.
+ * The slide to show; `None` for the layout or the theme being edited.
  */
-slide: SlideId, 
+slide: SlideId | null, 
 /**
- * How many pixels wide the slide is shown.
+ * How many pixels wide it is shown.
  */
 width: number, } } | { "type": "SlidesPresentEdition", "value": { 
 /**
@@ -740,14 +740,19 @@ session: SessionId,
  */
 slide: SlideId, 
 /**
- * How many pixels wide the slide is shown, for a small view: the pictures in it are then
- * brought down to that size. Left out: whole.
+ * How many pixels wide the slide is shown: the pictures in it are then brought down to
+ * that size. Left out: whole.
  */
 width?: number, } } | { "type": "SlidesOverview", "value": { 
 /**
  * The other presentation.
  */
-path: string, } } | { "type": "CompareSlides", "value": { 
+path: string, 
+/**
+ * How many pixels wide each is shown: the pictures in it are then brought down to that
+ * size. Left out: whole.
+ */
+width?: number, } } | { "type": "CompareSlides", "value": { 
 /**
  * The session of the presentation.
  */
@@ -759,7 +764,12 @@ version: VersionId,
 /**
  * The later one; `None` for the presentation as it is now.
  */
-later: VersionId | null, } } | { "type": "SlidesBring", "value": { 
+later: VersionId | null, 
+/**
+ * How many pixels wide each is shown: the pictures in it are then brought down to that
+ * size. Left out: whole.
+ */
+width?: number, } } | { "type": "SlidesBring", "value": { 
 /**
  * The session of the presentation.
  */
@@ -783,7 +793,12 @@ session: SessionId,
 /**
  * What the places say.
  */
-words: SampleWords, } } | { "type": "SlidesPictureSize", "value": { 
+words: SampleWords, 
+/**
+ * How many pixels wide each is shown: the pictures in it are then brought down to that
+ * size. Left out: whole.
+ */
+width?: number, } } | { "type": "SlidesPictureSize", "value": { 
 /**
  * The session of the presentation.
  */
@@ -1357,7 +1372,12 @@ session: SessionId,
 /**
  * The slide to show.
  */
-slide: SlideId, } } | { "type": "LayoutProposed", "value": { 
+slide: SlideId, 
+/**
+ * How many pixels wide each is shown: the pictures in it are then brought down to that
+ * size. Left out: whole.
+ */
+width?: number, } } | { "type": "LayoutProposed", "value": { 
 /**
  * The session of the document.
  */
@@ -1399,8 +1419,8 @@ page: number,
  */
 part: PagePart, 
 /**
- * How many pixels wide the part is shown, for a small view: the pictures in it are then
- * brought down to that size. Left out: whole.
+ * How many pixels wide the part is shown: the pictures in it are then brought down to
+ * that size. Left out: whole.
  */
 width?: number, } } | { "type": "PdfSetNote", "value": { 
 /**

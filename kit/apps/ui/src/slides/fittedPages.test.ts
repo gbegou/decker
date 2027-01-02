@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { PageView } from "../wire/PageView";
-import { Thumbnails } from "./thumbnails.svelte";
+import { FittedPages } from "./fittedPages.svelte";
 
 /** A page with a picture in it, or without. */
 const page = (svg: string): PageView => ({ index: 0, width: 960, height: 540, label: null, svg });
@@ -10,7 +10,7 @@ const come = () => new Promise((done) => setTimeout(done));
 
 it("asks a small page for a slide with a picture, and shows the whole one meanwhile", async () => {
   const asked: [number, number][] = [];
-  const thumbnails = new Thumbnails(async (slide, width) => (asked.push([slide, width]), page(`small ${asked.length}`)));
+  const thumbnails = new FittedPages(async (slide, width) => (asked.push([slide, width]), page(`small ${asked.length}`)));
   const whole = page("<svg><image/></svg>");
   expect(thumbnails.of(4, whole, 200)).toBe(whole);
   expect(thumbnails.of(4, whole, 200)).toBe(whole);
@@ -30,7 +30,7 @@ it("asks a small page for a slide with a picture, and shows the whole one meanwh
 
 it("asks nothing for a slide without a picture, and keeps the whole page when none comes", async () => {
   let asked = 0;
-  const thumbnails = new Thumbnails(async () => (asked++, null));
+  const thumbnails = new FittedPages(async () => (asked++, null));
   const words = page("<svg><text/></svg>");
   expect(thumbnails.of(1, words, 200)).toBe(words);
   expect(asked).toBe(0);

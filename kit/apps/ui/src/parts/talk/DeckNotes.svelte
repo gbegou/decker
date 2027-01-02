@@ -7,6 +7,7 @@
 <script lang="ts">
   import type { DeckNotes } from "../../talk/deck";
   import type { PdfDeck } from "../../talk/pdfDeck.svelte";
+  import { pictureWidth } from "../../slides/width";
   import { say, told } from "../../words/words";
   import SpeakerNotes from "../slides/SpeakerNotes.svelte";
 
@@ -27,18 +28,24 @@
   let failure = $state<string | null>(null);
   /** The address of the picture of the right half of the page. */
   let half = $state<string | null>(null);
+  /** How wide that half is shown. */
+  let shown = $state(0);
+  const wide = $derived(shown > 0 ? pictureWidth(shown) : 0);
 
   $effect(() => {
     const wanted = notes.kind === "page" ? notes.page : null;
     half = null;
-    if (wanted === null || !pdf) return;
+    if (wanted === null || !pdf || wide === 0) return;
     let address: string | null = null;
-    void pdf.picture(wanted, "Right").then((view) => {
-      if (!view || page !== wanted) return;
+    // Whether the effect ran again since: an answer that comes then is no longer wanted.
+    let past = false;
+    void pdf.picture(wanted, "Right", wide).then((view) => {
+      if (!view || past) return;
       address = URL.createObjectURL(new Blob([view.svg], { type: "image/svg+xml" }));
       half = address;
     });
     return () => {
+      past = true;
       if (address) URL.revokeObjectURL(address);
     };
   });
@@ -73,7 +80,7 @@
 {#if notes.kind === "text"}
   <SpeakerNotes notes={notes.text} {size} />
 {:else if notes.kind === "page"}
-  <div class="half" data-notes-page>
+  <div class="half" data-notes-page bind:clientWidth={shown}>
     {#if half}<img src={half} alt={say("notes.title")} />{/if}
   </div>
 {:else if notes.kind === "markdown"}

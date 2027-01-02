@@ -734,21 +734,22 @@ pub enum Call {
         slide: SlideId,
         /// The click: 0 is the slide as it first appears.
         click: u32,
-        /// How many pixels wide the slide is shown, for a small view: the pictures in it are then
-        /// brought down to that size. Left out: whole.
+        /// How many pixels wide the slide is shown: the pictures in it are then brought down to
+        /// that size. Left out: whole.
         #[serde(default)]
         #[ts(optional)]
         width: Option<u32>,
     },
     /// The page of a slide as the editor shows it, with its pictures brought down to the size
-    /// they have in a thumbnail. Answered by [`Reply::SlidesPage`]; `None` before the slide
-    /// was first typeset.
-    SlidesThumbnail {
+    /// they have in a view: the canvas, or a thumbnail. Answered by [`Reply::SlidesPage`]; `None`
+    /// before the slide was first typeset. Or that of the layout or the theme being edited,
+    /// answered by [`Reply::LayoutPage`].
+    SlidesFitted {
         /// The session of the presentation.
         session: SessionId,
-        /// The slide to show.
-        slide: SlideId,
-        /// How many pixels wide the slide is shown.
+        /// The slide to show; `None` for the layout or the theme being edited.
+        slide: Option<SlideId>,
+        /// How many pixels wide it is shown.
         width: u32,
     },
     /// Present an edition from now on, in every window of the presentation: [`Call::SlidesPresent`] and
@@ -766,8 +767,8 @@ pub enum Call {
         session: SessionId,
         /// The slide to play.
         slide: SlideId,
-        /// How many pixels wide the slide is shown, for a small view: the pictures in it are then
-        /// brought down to that size. Left out: whole.
+        /// How many pixels wide the slide is shown: the pictures in it are then brought down to
+        /// that size. Left out: whole.
         #[serde(default)]
         #[ts(optional)]
         width: Option<u32>,
@@ -780,6 +781,11 @@ pub enum Call {
     SlidesOverview {
         /// The other presentation.
         path: String,
+        /// How many pixels wide each is shown: the pictures in it are then brought down to that
+        /// size. Left out: whole.
+        #[serde(default)]
+        #[ts(optional)]
+        width: Option<u32>,
     },
     /// The slides that changed from a version of the presentation to another, or since a version:
     /// each with its page before and after. Answered by [`Reply::SlidesCompared`].
@@ -790,6 +796,11 @@ pub enum Call {
         version: VersionId,
         /// The later one; `None` for the presentation as it is now.
         later: Option<VersionId>,
+        /// How many pixels wide each is shown: the pictures in it are then brought down to that
+        /// size. Left out: whole.
+        #[serde(default)]
+        #[ts(optional)]
+        width: Option<u32>,
     },
     /// Bring slides of another presentation after those selected, with their pictures,
     /// notations and entries. Answered by [`Reply::SlidesBrought`].
@@ -810,6 +821,11 @@ pub enum Call {
         session: SessionId,
         /// What the places say.
         words: SampleWords,
+        /// How many pixels wide each is shown: the pictures in it are then brought down to that
+        /// size. Left out: whole.
+        #[serde(default)]
+        #[ts(optional)]
+        width: Option<u32>,
     },
     /// The natural size of a picture of a presentation, by its path in the folder: what a crop
     /// is measured in. Answered by [`Reply::PictureSize`].
@@ -1413,6 +1429,11 @@ pub enum Call {
         session: SessionId,
         /// The slide to show.
         slide: SlideId,
+        /// How many pixels wide each is shown: the pictures in it are then brought down to that
+        /// size. Left out: whole.
+        #[serde(default)]
+        #[ts(optional)]
+        width: Option<u32>,
     },
     /// A page of a document as it would be with a change proposed for its layout
     /// ([`decker_doc::LayoutProposal`]). Answered by [`Reply::LayoutPage`].
@@ -1454,8 +1475,8 @@ pub enum Call {
         page: u32,
         /// Which part of it.
         part: PagePart,
-        /// How many pixels wide the part is shown, for a small view: the pictures in it are then
-        /// brought down to that size. Left out: whole.
+        /// How many pixels wide the part is shown: the pictures in it are then brought down to
+        /// that size. Left out: whole.
         #[serde(default)]
         #[ts(optional)]
         width: Option<u32>,

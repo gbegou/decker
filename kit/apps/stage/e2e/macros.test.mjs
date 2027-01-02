@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { start, until } from "./harness.mjs";
@@ -40,6 +40,29 @@ test("a macro adds a slide and one undo removes it", async () => {
   await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
   await page.locator("[data-menu-command=undo]").click();
   await until(async () => (await slides(page)).length === 3, "the slide to be taken back");
+});
+
+test("Ctrl+S while a macro asks something saves once it has ended, and the message goes", async () => {
+  const macros = join(rig.settingsFolder, "macros");
+  await mkdir(macros, { recursive: true });
+  await writeFile(
+    join(macros, "ask_first.py"),
+    '"""Ask first"""\nimport decker_kit as decker\nfrom decker_kit import fields\n\nsaid = decker.ask("Tide", place=fields.Text("Place", "Brest"))\nslide = decker.current().add_slide(layout="Title slide")\nslide.placeholder("title").text = f"High water at {said.place}"\n',
+  );
+  const { page, folder } = await rig.open();
+  await until(async () => (await slides(page)).length === 3, "three slides");
+  await page.getByRole("menuitem", { name: "Macros", exact: true }).click();
+  await page.locator('[data-menu-entry="Ask first"]').click();
+  const form = page.locator("[data-macro-asks]");
+  await form.waitFor();
+  await page.keyboard.press("Control+s");
+  const waits = page.locator("[data-question=save-waits]");
+  assert.match(await waits.innerText(), /will be saved when the macro Ask first ends/);
+  await form.getByRole("button", { name: "Continue" }).click();
+  await waits.waitFor({ state: "detached" });
+  await page.locator("[data-status=saved]", { hasText: /^\s*Saved/ }).waitFor();
+  assert.match(await readFile(join(folder, "presentation.toml"), "utf8"), /High water at Brest/);
+  await page.close();
 });
 
 test("without a Python, a notice says so until it is put off, and a macro that is run asks", async () => {

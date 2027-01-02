@@ -71,6 +71,13 @@ async function files() {
     await person.windowCalled("Copie — decker Write");
     assert.ok(existsSync(join(folder, "Copie.dkw")));
 
+    // A folder has no ending.
+    const parts = await person.fileBox(() => menu(app, "File", "saveAsFolder"), join(folder, "Dossier"), { proposes: true });
+    assert.equal(parts.proposed, "Copie");
+    assert.equal(parts.title, "Save as folder");
+    await person.windowCalled("Dossier — decker Write");
+    assert.ok(existsSync(join(folder, "Dossier", "document.md")), (await readdir(folder)).join(", "));
+
     // A box left with Escape changes nothing.
     await person.fileBox(() => person.press(app, "ctrl+o"), null);
     assert.match(await app.run("return document.title"), /^Copie/);
@@ -89,12 +96,12 @@ async function files() {
     assert.deepEqual([word.title, word.proposed], ["Export as Word", "Été.docx"]);
     await until(async () => existsSync(join(folder, "Été.docx")), "the Word file beside the document");
 
-    // Closed, both are listed, the last one first, and a click opens it.
+    // Closed, all three are listed, the last one first, and a click opens it.
     await person.press(app, "ctrl+w");
-    await app.until("return document.querySelectorAll('button.recent').length === 2", "the recent documents");
+    await app.until("return document.querySelectorAll('button.recent').length === 3", "the recent documents");
     const names = await app.run("return [...document.querySelectorAll('button.recent strong')].map((one) => one.innerText)");
-    assert.deepEqual(names, ["Été", "Copie"]);
-    await app.realClick("button.recent:nth-of-type(2)");
+    assert.deepEqual(names, ["Été", "Dossier", "Copie"]);
+    await app.realClick("button.recent:nth-of-type(3)");
     await person.windowCalled("Copie — decker Write");
     assert.deepEqual(await app.errors(), [], "no error in the page");
   } finally {

@@ -37,6 +37,13 @@ const ASIDE: ReadonlySet<Call["type"]> = new Set<Call["type"]>([
   "OpenExported",
   // Each layout is typeset, away from the thread of the presentation.
   "LayoutPictures",
+  // Pictures of slides and pages: bringing a photo down to the size of a view takes a while, and
+  // the next slide of a talk does not wait for it. The canvas asks again at each change, and
+  // `OpenPresentation.present` first waits for what was done before it.
+  "SlidesFitted",
+  "SlidesPresent",
+  "SlidesLayers",
+  "PdfPage",
   // Another file is read, or fetched: long, and this document has no part in it.
   "SlidesOverview",
   // Versions are read and typeset: long. What was typed is sent before (`VersionCalls.compareSlides`,

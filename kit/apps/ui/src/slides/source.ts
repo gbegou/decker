@@ -42,6 +42,11 @@ export interface SlideSource {
   readonly drawn?: { slide: Slide; held: HeldLayers; click: number } | null;
   /** Its page, once it has arrived. */
   readonly page: PageView | undefined;
+  /**
+   * That page, its pictures as large as a canvas `width` pixels wide shows them (width.ts says
+   * why). A source without it has the page whole.
+   */
+  pageAt?(width: number): PageView | undefined;
   /** The frames of its elements, back to front. */
   readonly frames: ElementFrame[];
   /** Whether the presentation names sections, which a box of the outline lists; left out, it does. */

@@ -5,7 +5,9 @@
 
   A slide with builds is drawn in layers (`LayeredSlide`), asked once for the slide with
   `layers`: going on by one click then plays its builds, going back shows it as it was. Any
-  other slide, and a page of a PDF, is one picture, asked with `present`.
+  other slide, and a page of a PDF, is one picture, asked with `present`. Both are asked for the
+  width the slide has here (slides/width.ts), and again when that changes: what is shown stays
+  until the new pictures come.
   With `transitions`, a slide that comes in fades over the old one, or pushes it out to
   the left, as its transition says (`comingOf` in slides/present.ts), and builds play.
   Without, everything shows at once; so it does when the system is asked for less motion.
@@ -15,6 +17,7 @@
   import { onDestroy, untrack } from "svelte";
   import { drawable, hold, release, type HeldLayers } from "../../slides/layers";
   import { clicksOf, comingOf, type Coming, type Moment } from "../../slides/present";
+  import { pictureWidth } from "../../slides/width";
   import type { PageView } from "../../wire/PageView";
   import type { Pointer } from "../../wire/Pointer";
   import type { Size } from "../../wire/Size";
@@ -26,10 +29,10 @@
   import SlideVideos from "./SlideVideos.svelte";
 
   interface Props {
-    /** Asks the page of a slide at a click. */
-    present: (slide: SlideId, click: number) => Promise<PageView | null>;
-    /** Asks the layers of a slide with builds; `null` when it has none. */
-    layers?: (slide: SlideId) => Promise<SlideLayers | null>;
+    /** Asks the page of a slide at a click, for a view `width` pixels wide. */
+    present: (slide: SlideId, click: number, width: number) => Promise<PageView | null>;
+    /** Asks the layers of a slide with builds, for a view `width` pixels wide; `null` when it has none. */
+    layers?: (slide: SlideId, width: number) => Promise<SlideLayers | null>;
     /** The moment to show; `null` for nothing yet. */
     moment: Moment | null;
     /** The slide of the moment, for its builds, how it comes in and its videos. */
@@ -69,6 +72,8 @@
     slide: Slide | null;
     /** The address of its picture, or its layers. */
     drawn: string | HeldLayers;
+    /** The width its pictures were asked for. */
+    wide: number;
     coming: Coming;
   }
   /** The slides shown, the last on top; those under it go once it has come in. */
@@ -79,46 +84,48 @@
 
   /** How much the slide is scaled to fit. */
   const scale = $derived(Math.min(width / size.width, height / size.height) || 0);
+  /** The width of the pictures asked; 0 while the slide has no size yet, and nothing is asked. */
+  const wide = $derived(scale > 0 ? pictureWidth(size.width * scale) : 0);
   const top = $derived(sheets.at(-1) ?? null);
   /** Whether what changes is animated: not when the person asked their system for less motion. */
   const moves = $derived(transitions && !matchMedia("(prefers-reduced-motion: reduce)").matches);
 
   // What a moment needs is asked whenever it changes. An answer that comes after another
-  // moment was asked is dropped. A click of the slide shown in layers asks nothing.
+  // moment, or another width, was asked is dropped. A click of the slide shown in layers asks nothing.
   $effect(() => {
-    const asked = moment;
-    if (!asked) return;
+    const [asked, width] = [moment, wide];
+    if (!asked || width === 0) return;
     const of = slide?.id === asked.slide ? slide : null;
     const now = untrack(() => top);
-    if (now && of && now.slide === of && typeof now.drawn !== "string") {
+    if (now && of && now.slide === of && now.wide === width && typeof now.drawn !== "string") {
       sheets = [...untrack(() => sheets).slice(0, -1), { ...now, moment: asked }];
       return;
     }
-    void drawing(asked, of).then((drawn) => {
+    void drawing(asked, of, width).then((drawn) => {
       if (!drawn) return;
-      if (asked === moment) put(asked, of, drawn);
+      if (asked === moment && width === wide) put(asked, of, drawn, width);
       else giveBack(drawn);
     });
   });
 
   /** Draws a moment: the layers of a slide with builds, the picture of any other. */
-  async function drawing(asked: Moment, of: Slide | null): Promise<Sheet["drawn"] | null> {
-    const found = of && clicksOf(of) > 0 ? await layers(asked.slide) : null;
+  async function drawing(asked: Moment, of: Slide | null, width: number): Promise<Sheet["drawn"] | null> {
+    const found = of && clicksOf(of) > 0 ? await layers(asked.slide, width) : null;
     if (found) {
       const held = hold(found);
       await drawable(held);
       return held;
     }
-    const page = await present(asked.slide, asked.click);
+    const page = await present(asked.slide, asked.click, width);
     return page ? URL.createObjectURL(new Blob([page.svg], { type: "image/svg+xml" })) : null;
   }
 
   /** Shows a slide drawn: at once, or coming in over the one before. */
-  function put(shown: Moment, of: Slide | null, drawn: Sheet["drawn"]): void {
+  function put(shown: Moment, of: Slide | null, drawn: Sheet["drawn"], wide: number): void {
     const before = sheets.at(-1);
     const comes = moves && before && before.moment.slide !== shown.slide;
     const coming: Coming = comes ? comingOf(slide) : { effect: "cut", seconds: 0 };
-    const sheet = { key: ++lastKey, moment: shown, slide: of, drawn, coming };
+    const sheet = { key: ++lastKey, moment: shown, slide: of, drawn, wide, coming };
     if (coming.effect === "cut") {
       sheets.forEach((under) => giveBack(under.drawn));
       sheets = [sheet];

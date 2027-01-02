@@ -112,8 +112,8 @@ export class PdfDeck implements Deck {
    */
   readonly moments: Moment[] = $derived(pageMoments(this.talk?.layout.pages.length ?? 0));
 
-  /** The picture of a page (or the part asked), for a view `width` pixels wide or whole, asked once and kept. */
-  picture(page: number, part: PagePart, width?: number): Promise<PageView | null> {
+  /** The picture of a page (or the part asked), for a view `width` pixels wide, asked once and kept. */
+  picture(page: number, part: PagePart, width: number): Promise<PageView | null> {
     const key = `${page}:${part}:${width}`;
     const known = this.pictures.get(key);
     if (known) return known;
@@ -132,14 +132,12 @@ export class PdfDeck implements Deck {
     return Promise.resolve(null);
   }
 
-  present(slide: SlideId, _click: number, width?: number): Promise<PageView | null> {
+  present(slide: SlideId, _click: number, width: number): Promise<PageView | null> {
     const asked = this.picture(slide, this.part, width);
-    // The pages before and after the one shown, whole too, so that they are there when the talk comes to them:
+    // The pages before and after the one shown too, so that they are there when the talk comes to them:
     // drawing one can take a while.
-    if (width === undefined) {
-      const beside = [slide + 1, slide - 1].filter((page) => page >= 0 && page < this.moments.length);
-      void asked.then(() => beside.forEach((page) => void this.picture(page, this.part)));
-    }
+    const beside = [slide + 1, slide - 1].filter((page) => page >= 0 && page < this.moments.length);
+    void asked.then(() => beside.forEach((page) => void this.picture(page, this.part, width)));
     return asked;
   }
 

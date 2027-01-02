@@ -93,3 +93,19 @@ fn a_picture_is_made_once_and_the_room_is_bounded() {
     small.kept().keep(1, Some(Arc::from("x".repeat(ROOM - 10))));
     assert_eq!(small.kept().pictures.len(), 1, "the others were forgotten to make room");
 }
+
+#[test]
+fn a_photo_stays_a_photo_and_keeps_what_its_colors_mean() {
+    let photo = RgbImage::from_fn(900, 600, |x, y| Rgb([(x % 251) as u8, (y % 241) as u8, 128]));
+    let mut file = Vec::new();
+    let profile = vec![7; 300];
+    written(JpegEncoder::new_with_quality(&mut file, 90), &DynamicImage::ImageRgb8(photo), Some(profile.clone()))
+        .unwrap();
+    let address = format!("data:image/jpeg;base64,{}", BASE64_STANDARD.encode(file));
+    let svg = page(&format!(r#"<image href="{address}" width="300" height="200"/>"#));
+    let shown = SmallPictures::default().shrunk(svg, 1.0);
+    let (_, data) = shown.split_once("data:image/jpeg;base64,").expect("a photo");
+    let file = BASE64_STANDARD.decode(data.split('"').next().unwrap()).unwrap();
+    let mut reader = ImageReader::new(Cursor::new(file)).with_guessed_format().unwrap().into_decoder().unwrap();
+    assert_eq!((reader.dimensions(), reader.icc_profile().unwrap()), ((300, 200), Some(profile)));
+}
