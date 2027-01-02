@@ -13,6 +13,11 @@ describe("starters", () => {
     for (const what of ["figure", "plot"] as const) expect(starter(what)).toContain("text.fill");
   });
 
+  it("draw a plot as large as its box", () => {
+    expect(starter("plot")).toContain("#let size = (frame.width - 72pt, frame.height - 42pt)");
+    expect(starter("plot")).toContain("plot.plot(size: size,");
+  });
+
   it("write variables between double braces", () => {
     expect(VARIABLES).toContain("slide");
     expect(written("section")).toBe("{{section}}");

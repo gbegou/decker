@@ -35,6 +35,14 @@ export function languageChange(
 }
 
 /**
+ * The language a target has now of its own, which the list of languages ticks: `run` is that of the words
+ * selected, `paragraph` that of the paragraph or its section. `null` when it has none.
+ */
+export function languageSet(target: LanguageTarget, run: string | null | undefined, paragraph: string | null | undefined): string | null {
+  return (target === "selection" ? run : paragraph) || null;
+}
+
+/**
  * The language at the caret, as the person should read it: that of the words, else of the
  * paragraph or its section, else of the document (`en` when it has none).
  */

@@ -43,7 +43,7 @@
   import Sorter from "$ui/parts/slides/Sorter.svelte";
   import { NEW_FORMULA, textWith } from "$ui/document/atoms";
   import { provideColors } from "$ui/slides/colors";
-  import { boxOf, slideLanguageChange, type SlideLanguageTarget } from "$ui/slides/languageChoice";
+  import { boxOf, languageSet, slideLanguageChange, type SlideLanguageTarget } from "$ui/slides/languageChoice";
   import { slidesPdf } from "$ui/document/pdfSubject";
   import type { OpenPresentation } from "$ui/slides/open.svelte";
   import { FileWork } from "$ui/session/fileWork.svelte";
@@ -606,6 +606,7 @@
     <LanguageMenu
       languages={() => presentation.spell.languages()}
       onpick={languagePicked(view.language)}
+      chosen={languageSet(view.language, presentation.selection, presentation.text?.style.language, presentation.model)}
       inherit={view.language !== "presentation"}
       x={languagePlace?.x ?? window.innerWidth / 2 - 100}
       y={languagePlace?.y ?? 120}

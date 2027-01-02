@@ -14,6 +14,8 @@
   interface Props {
     /** Asks which languages are in use, and which have a dictionary. */
     languages: () => Promise<LanguageUse[]>;
+    /** The language set now for what the list is for, which is ticked; `null` when none is: it is the same as around it. */
+    chosen: string | null;
     /** Called with the tag chosen; `null` clears the language ("same as around it"). */
     onpick: (tag: string | null) => void;
     /** Whether "Same as document" is offered: not for the language of the whole. */
@@ -24,10 +26,11 @@
     /** Called when the list closes. */
     onclose: () => void;
   }
-  let { languages, onpick, inherit = true, x, y, onclose }: Props = $props();
+  let { languages, chosen, onpick, inherit = true, x, y, onclose }: Props = $props();
 
   /** What the list is for, as it was when it opened: closing the list resets the window's own. */
   const pick = untrack(() => onpick);
+  const now = untrack(() => chosen);
 
   /** What the choices are, once the session has said which languages are in use. */
   let list = $state<Choice[] | null>(null);
@@ -43,6 +46,7 @@
         label: choice.label,
         note: choice.note,
         rule: choice.common || choice.tag === "zxx",
+        ticked: choice.tag === now,
         name: choice.tag ?? "same",
         run: () => pick(choice.tag),
       }),
