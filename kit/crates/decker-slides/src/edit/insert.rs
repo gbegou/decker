@@ -29,10 +29,11 @@ const LARGEST_TABLE: (usize, usize) = (30, 12);
 pub enum NewElement {
     /// A text box with one empty paragraph; the caret is put in it.
     Text,
-    /// A shape of a kind, in the accent color of the slide's theme.
+    /// A shape of a kind, in the accent color of the slide's theme, or a tone of it that is seen on the
+    /// background.
     Shape(ShapeKind),
     /// A ready-made outline (a triangle, a star, a callout), as a closed path in the
-    /// accent color.
+    /// same color.
     Polygon(Polygon),
     /// A table of empty cells, its first row a header row; the caret is put in its first cell.
     Table {
@@ -84,23 +85,20 @@ fn part_of(size: Size, x: f64, y: f64, width: f64, height: f64) -> Rect {
     Rect::new(x * size.width, y * size.height, width * size.width, height * size.height)
 }
 
-/// What a new shape is painted with: the accent of the theme, whichever it is.
-pub(super) const ACCENT: Paint = Paint::Theme(Role::Accent);
-
 /// A body with no words yet, whose words will be half way down.
 fn in_the_middle() -> TextBody {
     TextBody { align: Some(VerticalAlign::Middle), ..TextBody::default() }
 }
 
-/// A shape of a kind: filled for a surface, with its words in the middle, a line for a line. A path starts as a
-/// triangle, to be reshaped.
-fn shape(kind: ShapeKind, size: Size) -> (Rect, ElementKind) {
-    let filled = Shape { kind, fill: Some(ACCENT), body: in_the_middle(), ..Shape::default() };
+/// A shape of a kind: filled for a surface, with its words in the middle, a line for a line, of a color.
+/// A path starts as a triangle, to be reshaped.
+fn shape(kind: ShapeKind, size: Size, paint: Paint) -> (Rect, ElementKind) {
+    let filled = Shape { kind, fill: Some(paint), body: in_the_middle(), ..Shape::default() };
     let (rect, shape) = match kind {
         ShapeKind::Rectangle => (part_of(size, 0.35, 0.35, 0.3, 0.3), filled),
         ShapeKind::Ellipse => (part_of(size, 0.4, 0.35, 0.2, 0.3), Shape { area: Some(ellipse_area()), ..filled }),
         ShapeKind::Line | ShapeKind::Arrow => {
-            let line = Shape { kind, stroke: Some(Stroke::new(ACCENT, 3.0)), ..Shape::default() };
+            let line = Shape { kind, stroke: Some(Stroke::new(paint, 3.0)), ..Shape::default() };
             (part_of(size, 0.35, 0.5, 0.3, 0.0), line)
         }
         ShapeKind::Path => {
@@ -127,21 +125,21 @@ fn table(rows: usize, columns: usize, size: Size) -> (Rect, ElementKind) {
     (rect, ElementKind::Table(TableBox { table, ..TableBox::default() }))
 }
 
-/// The content of a new element and the rectangle it suits on a slide of a size.
-fn made(what: NewElement, size: Size) -> (Rect, ElementKind) {
+/// The content of a new element and the rectangle it suits on a slide of a size. `paint`: the color of a shape.
+fn made(what: NewElement, size: Size, paint: Paint) -> (Rect, ElementKind) {
     match what {
         NewElement::Text => {
             let body = TextBody { paragraphs: vec![Paragraph::default()], ..TextBody::default() };
             (part_of(size, 0.1, 0.4, 0.8, 0.15), ElementKind::Text(TextBox { body, ..TextBox::default() }))
         }
-        NewElement::Shape(kind) => shape(kind, size),
+        NewElement::Shape(kind) => shape(kind, size, paint),
         NewElement::Polygon(polygon) => {
             let outline = Shape {
                 kind: ShapeKind::Path,
                 path: polygon.path(),
                 closed: true,
                 area: Some(polygon.area()),
-                fill: Some(ACCENT),
+                fill: Some(paint),
                 body: in_the_middle(),
                 ..Shape::default()
             };
@@ -195,7 +193,7 @@ pub(crate) fn usual_place(kind: &ElementKind, size: Size) -> Rect {
         ElementKind::Symbols(_) => NewElement::Symbols,
         ElementKind::Group(_) => return part_of(size, 0.25, 0.25, 0.5, 0.5),
     };
-    made(as_new, size).0
+    made(as_new, size, Paint::Theme(Role::Accent)).0
 }
 
 /// The rectangle of a picture in the middle of a slide: its own size, made smaller to take
@@ -229,7 +227,7 @@ impl Editor<'_> {
             NewElement::Table { .. } => Some(Part::Cell { row: 0, column: 0 }),
             _ => None,
         };
-        let (suited, kind) = made(what, self.presentation.settings.size);
+        let (suited, kind) = made(what, self.presentation.settings.size, self.presentation.accent_on(&container));
         // A person or a program that chose a place gets it; else the new element looks for one.
         let (place, taken) =
             rect.map_or_else(|| room(self.presentation, &container, &kind, suited), |rect| (rect, None));

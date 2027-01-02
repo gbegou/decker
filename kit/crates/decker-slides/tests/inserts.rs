@@ -102,6 +102,91 @@ fn a_field_goes_to_the_layout_once() {
     assert!(matches!(error, Err(EditError::Unfit(_))));
 }
 
+/// A text box of one line.
+fn line(words: &str) -> ElementKind {
+    ElementKind::Text(decker_slides::TextBox {
+        body: decker_slides::TextBody::plain(&[words]),
+        ..decker_slides::TextBox::default()
+    })
+}
+
+#[test]
+fn a_number_the_slides_print_already_is_not_printed_twice() {
+    use decker_slides::{ElementAttrs, TextBox};
+    let refused = |presentation: &Presentation, slide: SlideId, field: Field| {
+        let on = Selection::Slides(vec![slide]);
+        match Editor::new(&mut presentation.clone(), Stamp::default()).run(Command::AddField(field), &on) {
+            Err(EditError::Unfit(why)) => why,
+            other => panic!("{other:?}"),
+        }
+    };
+    // In a foot of the theme, among other words.
+    let (mut presentation, slide) = sample();
+    let words = "{{presentation}} — {{slide}} / {{slides}}";
+    presentation.push_element(&Container::Theme("Ocean".into()), ElementAttrs::default(), line(words));
+    let why = refused(&presentation, slide, Field::SlideNumber);
+    assert_eq!(why, "The theme of this layout already has this field.");
+    // The date is not there, nor is the count of the slides taken for their number.
+    run(&presentation, Command::AddField(Field::Date), &Selection::Slides(vec![slide]));
+    let (mut presentation, slide) = sample();
+    let layout = Container::Layout("Content".into());
+    presentation.push_element(&layout, ElementAttrs::default(), line("{{slides}} slides"));
+    run(&presentation, Command::AddField(Field::SlideNumber), &Selection::Slides(vec![slide]));
+    presentation.push_element(&layout, ElementAttrs::default(), line("{{section, \" \", slide}}"));
+    assert_eq!(refused(&presentation, slide, Field::SlideNumber), "The layout already has this field.");
+    // In the place of the slide for it, as presentations of PowerPoint have.
+    let (mut presentation, slide) = sample();
+    let ElementKind::Text(number) = line("{{slide}}") else { panic!("a text box") };
+    let number = TextBox { placeholder: Some("number".into()), ..number };
+    presentation.push_element(&Container::Slide(slide), ElementAttrs::default(), ElementKind::Text(number));
+    assert_eq!(refused(&presentation, slide, Field::SlideNumber), "The slide already has this field.");
+}
+
+#[test]
+fn a_new_shape_is_seen_on_the_background_of_its_slide() {
+    use decker_slides::{contrast, PathNode, Point};
+    use decker_text::{Color, Paint, Role};
+    let color = |hex: &str| Color::from_hex(hex).expect("a color");
+    // The color a new arrow, star, rectangle or drawn line has on a slide with this background.
+    let paints = |accent: &str, background: &str| -> Vec<(Paint, f64)> {
+        let mut presentation = Presentation::new();
+        let mut theme = Theme::standard("Ocean", Size::default());
+        theme.style.accent = Some(color(accent));
+        presentation.push_theme(theme);
+        let background = Some(Paint::Fixed(color(background)));
+        let attrs = SlideAttrs { layout: Some("Ocean".into()), background, ..SlideAttrs::default() };
+        let slide = presentation.push_slide(attrs);
+        let on = Selection::Slides(vec![slide]);
+        let insert = |what| Command::InsertElement { what, rect: None };
+        let node = |x, y| PathNode { point: Point { x, y }, ..PathNode::default() };
+        let commands = [
+            insert(NewElement::Shape(ShapeKind::Arrow)),
+            insert(NewElement::Shape(ShapeKind::Rectangle)),
+            insert(NewElement::Polygon(Polygon::Star)),
+            Command::DrawPath { nodes: vec![node(10.0, 10.0), node(90.0, 50.0)], closed: false },
+        ];
+        let painted = |command| {
+            let (after, change) = run(&presentation, command, &on);
+            let element = after.element(change.selection.element_ids()[0]).expect("the new element");
+            let ElementKind::Shape(shape) = &element.kind else { panic!("a shape") };
+            let paint = shape.fill.or(shape.stroke.map(|stroke| stroke.color)).expect("a color");
+            let look = after.look_of(after.slide(slide).expect("the slide"));
+            (paint, contrast(look.colors.color(paint), look.behind))
+        };
+        commands.map(painted).to_vec()
+    };
+    let accent = Paint::Theme(Role::Accent);
+    assert!(paints("#0b5c8a", "#ffffff").iter().all(|(paint, _)| *paint == accent), "the accent where it is seen");
+    for (own, background) in
+        [("#0b5c8a", "#0b3d5c"), ("#102030", "#000000"), ("#f4f4c0", "#ffffff"), ("#000000", "#000000")]
+    {
+        for (paint, seen) in paints(own, background) {
+            assert!(paint != accent && seen >= 3.0, "{own} on {background}: {paint:?}, {seen}");
+            assert!(paint.fixed().is_none(), "it follows the theme");
+        }
+    }
+}
+
 #[test]
 fn numbers_and_footers_typed_on_every_slide_go_to_the_layout() {
     use decker_slides::edit::repeated_boxes;
