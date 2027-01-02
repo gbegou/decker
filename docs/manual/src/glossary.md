@@ -5,26 +5,29 @@ variant, look here. Each word has a short explanation and a link to the page tha
 
 [Acronym](#acronym) · [Alt text](#alt-text) · [Anonymous copy](#anonymous-copy) · [Answer booklet](#answer-booklet) ·
 [Answer key](#answer-key) · [Answer space](#answer-space) · [Assistant](#assistant) · [Audience window](#presenter-view) ·
-[Bank](#question-bank) · [Base layout](#layout) · [Bibliography](#entry) · [Block](#block) · [Build](#build) · [Caption](#caption-and-credit) ·
-[Chapter file](#chapter-file) · [Citation](#citation) · [Citation key](#citation-key) · [Click](#click) ·
-[Companion files](#document-folder) · [Computed value](#computed-value) · [Conflict](#conflict) · [Credit](#caption-and-credit) ·
-[Cross-reference](#cross-reference) · [Definitions file](#definitions-file) · [.dkl, .dks, .dkw](#dkw-and-dks) ·
-[Document folder](#document-folder) · [Draft](#draft) · [Edition](#edition) · [Element](#element) · [Entry](#entry) · [Every slide, Everything](#edition) ·
-[Extension](#extension) · [Handout](#talk-and-handout) · [Keyword](#keyword) · [Label](#label) · [Layout](#layout) ·
-[Library](#your-library) · [List of symbols](#symbol) · [Macro](#macro) · [Manager](#manager) · [Named value](#named-value) · [Notation](#notation) ·
+[Bank](#question-bank) · [Base layout](#layout) · [Bibliography](#entry) · [Block](#block) · [Build](#build) ·
+[Caption](#caption-and-credit) · [Chapter file](#chapter-file) · [Citation](#citation) · [Citation key](#citation-key) ·
+[Click](#click) · [Companion files](#document-folder) · [Computed value](#computed-value) · [Conflict](#conflict) ·
+[Credit](#caption-and-credit) · [Cross-reference](#cross-reference) · [Definitions file](#definitions-file) ·
+[.dkl, .dks, .dkw](#dkw-and-dks) · [Document folder](#document-folder) · [Draft](#draft) · [Edition](#edition) ·
+[Element](#element) · [Entry](#entry) · [Every slide, Everything](#edition) · [Extension](#extension) ·
+[Handout](#talk-and-handout) · [Keyword](#keyword) · [Label](#label) · [Layout](#layout) · [Library](#your-library) ·
+[List of symbols](#symbol) · [Macro](#macro) · [Manager](#manager) · [Named value](#named-value) · [Notation](#notation) ·
 [Notes](#notes) · [Outline](#outline) · [Panel](#panel) · [Placeholder](#placeholder) · [Poster frame](#poster-frame) ·
-[Presenter view](#presenter-view) · [Problems](#problems) · [Properties](#panel) · [Proposal](#proposal) · [Receive](#send-and-receive) · [Section](#section) · [Send](#send-and-receive) ·
-[Shared place](#shared-place) · [Show in](#show-in) · [Solution](#solution) · [Source](#source) ·
-[Speaker notes](#notes) · [Strip](#strip) · [Subfigure](#panel) ·
-[Summary](#summary) · [Symbol](#symbol) · [Tag](#tag) · [Talk](#talk-and-handout) · [Template](#template) · [Theme](#theme) ·
-[Tracked change](#tracked-change) · [Values file](#values-file) · [Variant](#variant) · [Version](#version)
+[Presenter view](#presenter-view) · [Problems](#problems) · [Properties](#panel) · [Proposal](#proposal) ·
+[Receive](#send-and-receive) · [Section](#section) · [Send](#send-and-receive) · [Shared place](#shared-place) ·
+[Show in](#show-in) · [Solution](#solution) · [Source](#source) · [Speaker notes](#notes) · [Strip](#strip) ·
+[Subfigure](#panel) · [Summary](#summary) · [Symbol](#symbol) · [Tag](#tag) · [Talk](#talk-and-handout) ·
+[Template](#template) · [Theme](#theme) · [Tracked change](#tracked-change) · [Values file](#values-file) ·
+[Variant](#variant) · [Version](#version)
 
 ## Editions and exams
 
 ### Edition
 
 A copy of your work for one kind of reader, such as the client or your team. You keep a single file, and each edition
-prints what its reader should see. *Everything* leaves nothing out; for slides, it's called *Every slide*. See [Editions](editions.md).
+prints what its reader should see. *Everything* leaves nothing out; for slides, it's called *Every slide*. See
+[Editions](editions.md).
 
 ### Tag
 
@@ -51,8 +54,8 @@ slide* prints it. See [Who sees a slide](stage/slides.md#who-sees-a-slide).
 ### Variant
 
 The same document with other numbers, usually an exam, so that neighbors can't copy from each other. An edition chooses
-which parts to print; a variant changes the numbers. You can combine them: *Answer key B* is the edition *Answer key* with variant B's
-numbers. See [Make variant B](write/exams.md#make-variant-b).
+which parts to print; a variant changes the numbers. You can combine them: *Answer key B* is the edition *Answer key*
+with variant B's numbers. See [Make variant B](write/exams.md#make-variant-b).
 
 ### Solution
 
@@ -66,8 +69,8 @@ points. See [Leave room for the answers](write/exams.md#leave-room-for-the-answe
 
 ### Answer booklet
 
-An edition with the answer spaces alone, each with its question number, to hand out beside the questions. If you'd rather have
-everything in one, print the *Paper with answer spaces*. See [Print an answer
+An edition with the answer spaces alone, each with its question number, to hand out beside the questions. If you'd
+rather have everything in one, print the *Paper with answer spaces*. See [Print an answer
 booklet](write/exams.md#print-an-answer-booklet).
 
 ### Answer key
@@ -98,9 +101,9 @@ A document that **File, New from template** copies to start yours, such as a rep
 
 ### Layout
 
-In decker Write, how your pages look: paper, margins, fonts, numbering. You start from a **base layout**, such as a journal's,
-**Thesis** or **Book**, and change what you like. In decker Stage, a layout is a type of slide,
-such as "Title and content". See [Page layout and journals](write/layout.md) and [Layouts and themes](stage/layouts.md).
+In decker Write, how your pages look: paper, margins, fonts, numbering. You start from a **base layout**, such as a
+journal's, **Thesis** or **Book**, and change what you like. In decker Stage, a layout is a type of slide, such as
+"Title and content". See [Page layout and journals](write/layout.md) and [Layouts and themes](stage/layouts.md).
 
 ### Label
 
@@ -114,9 +117,10 @@ work is a [citation](#citation). See [Cross-references and citations](write/refe
 
 ### Caption and credit
 
-The caption says what a figure shows, and the credit says who made the picture. decker can store both with the picture, so they
-come along when you use it again. You can also choose [how captions look](write/layout.md#captions-and-cross-references). See
-[Picture captions and credits](write/figures.md#picture-captions-and-credits).
+The caption says what a figure shows, and the credit says who made the picture. decker can store both with the picture,
+so they come along when you use it again. You can also choose [how captions
+look](write/layout.md#captions-and-cross-references). See [Picture captions and
+credits](write/figures.md#picture-captions-and-credits).
 
 ### Alt text
 
@@ -136,7 +140,8 @@ See [Writing in the source](source.md).
 ### Panel
 
 The column on the right where you change what you've selected. **View, Properties** shows or hides it. In a figure with
-several pictures, each picture is called a panel too, (a), (b)…, or a **Subfigure** in the caption settings. See [Writing](write/writing.md) and [A figure](write/figures.md#a-figure).
+several pictures, each picture is called a panel too, (a), (b)…, or a **Subfigure** in the caption settings. See
+[Writing](write/writing.md) and [A figure](write/figures.md#a-figure).
 
 ### Problems
 
@@ -147,7 +152,8 @@ without points. The list is under **View, Problems**. See [When something goes w
 
 ### Entry
 
-One item in your bibliography, which is the list of works you can cite: an article, a book, a thesis. See [The bibliography](write/bibliography.md).
+One item in your bibliography, which is the list of works you can cite: an article, a book, a thesis. See [The
+bibliography](write/bibliography.md).
 
 ### Citation
 
@@ -195,8 +201,8 @@ decker compute a value](write/values.md#let-decker-compute-a-value).
 
 ### Values file
 
-The file with your named values, `values.toml`. A variant has one of its own, such as `values-B.toml`, with only the numbers that
-change. See [Make a variant](write/values.md#make-a-variant).
+The file with your named values, `values.toml`. A variant has one of its own, such as `values-B.toml`, with only the
+numbers that change. See [Make a variant](write/values.md#make-a-variant).
 
 ### Your library
 
@@ -265,8 +271,8 @@ document, notes are footnotes. See [Speaker notes](stage/slides.md#speaker-notes
 
 ### Presenter view
 
-Your own screen during a talk, with the current slide, the next click, your notes and the time. Your audience sees only the
-slide, in the **Audience window**. See [Presenting](talk/presenting.md).
+Your own screen during a talk, with the current slide, the next click, your notes and the time. Your audience sees only
+the slide, in the **Audience window**. See [Presenting](talk/presenting.md).
 
 ## Working with others
 
@@ -332,4 +338,5 @@ A small Python program that works on the document you have open. See [Macros](ma
 
 ### Extension
 
-A folder that adds macros and templates to decker for one kind of work, such as exams. See [Extensions](macros.md#extensions).
+A folder that adds macros and templates to decker for one kind of work, such as exams. See
+[Extensions](macros.md#extensions).
