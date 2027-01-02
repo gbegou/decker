@@ -10,6 +10,7 @@ use decker_doc::edit::{Command, EditError};
 use decker_doc::{Block, BlockAttrs, BlockId};
 
 use super::{Done, OpenDocument};
+use crate::history::OpenStep;
 
 impl OpenDocument {
     /// Starts a step: the commands run until [`OpenDocument::end_step`] are one step of
@@ -20,10 +21,11 @@ impl OpenDocument {
     /// A sentence, when a step is open already: steps do not nest here (the Python
     /// package counts its own nesting and sends one step for the outermost).
     pub fn begin_step(&mut self, name: &str) -> Result<(), String> {
-        if let Some((_, open)) = &self.step {
+        if let Some(OpenStep { name: open, .. }) = &self.step {
             return Err(format!("A step is open already (\"{open}\"): end it before beginning another."));
         }
-        self.step = Some((self.history.depth(), name.to_string()));
+        let saved = self.saving.saved_text(self.revision, || self.text().ok());
+        self.step = Some(OpenStep { mark: self.history.depth(), name: name.to_string(), saved });
         Ok(())
     }
 
@@ -36,7 +38,7 @@ impl OpenDocument {
     /// A sentence, when no step is open. [`EditError`] when undoing fails, which would be
     /// a bug of decker.
     pub fn end_step(&mut self, keep: bool) -> Result<Option<Done>, String> {
-        let Some((mark, name)) = self.step.take() else { return Err("No step is open.".to_string()) };
+        let Some(OpenStep { mark, name, saved }) = self.step.take() else { return Err("No step is open.".to_string()) };
         if keep {
             self.history.join_since(mark, &name);
             return Ok(None);
@@ -51,12 +53,17 @@ impl OpenDocument {
             }
         }
         self.history.forget_redo();
+        // The document is as it was: one that was saved still is.
+        if let Some(saved) = saved {
+            let text = self.text().map_err(|error| error.to_string())?;
+            self.saving.taken_back(&saved, self.revision, &text);
+        }
         Ok(done)
     }
 
     /// Whether the open step holds a change: what an undo will take back once it has ended.
     pub fn step_changed(&self) -> bool {
-        self.step.as_ref().is_some_and(|(mark, _)| self.history.depth() > *mark)
+        self.step.as_ref().is_some_and(|step| self.history.depth() > step.mark)
     }
 
     /// Whether a step is open.

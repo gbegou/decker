@@ -16,6 +16,7 @@
   import { propertiesOf } from "$ui/document/properties";
   import { onMac } from "$ui/commands/shortcut";
   import type { OpenDocument } from "$ui/document/open.svelte";
+  import { settingPlaces } from "$ui/document/settings";
   import { documentFinder } from "$ui/document/finder";
   import ChapterBar from "$ui/parts/ChapterBar.svelte";
   import Comparison from "$ui/parts/Comparison.svelte";
@@ -355,11 +356,14 @@
   }
 
   /** Opens that panel at the field a word of the palette is about; settles when the field has the keyboard. */
-  async function openDocument(word: string): Promise<void> {
+  const openDocument = (word: string): Promise<void> => openSetting(DOCUMENT_FIELDS[word] ?? "Title");
+
+  /** Opens that panel at a field, by the name `DocumentPanel` knows it by. */
+  async function openSetting(path: string): Promise<void> {
     view.whole = true;
     await tick();
     // The window of a chapter has none of these fields.
-    if (whole) await whole.write(DOCUMENT_FIELDS[word] ?? "Title");
+    if (whole) await whole.write(path);
     else enterPane("whole");
   }
 
@@ -495,10 +499,17 @@
     });
   }
 
+  /** What was selected last, to know when something else is. */
+  let lastSelected = "";
   // The panel of what is selected opens by itself when a formula, a citation or a
-  // whole block gets selected.
+  // whole block gets selected. Not again while the same one is: the person may have closed it, and every change of the
+  // document, its layout included, says again what is selected.
   $effect(() => {
-    if (document.shown?.atom || document.shown?.selection.type === "Block") view.inspector = true;
+    const shown = document.shown;
+    const selected = JSON.stringify(shown?.selection);
+    if (selected === lastSelected) return;
+    lastSelected = selected;
+    if (shown?.atom || shown?.selection.type === "Block") view.inspector = true;
   });
 
   /** How many changes of the layout waited for a decision when that was last asked. */
@@ -678,7 +689,7 @@
       { rank: reading, label: document.pages[reading]?.label ?? null },
     )} zoom={view.zoom ?? view.fits} />
 
-  <Boxes {document} {commands} bind:view {work} menus={document.chapter ? chapterMenus(macros) : documentMenus(macros)} {macros} bind:pageMenu bind:languagePlace onback={() => pages?.focus()} />
+  <Boxes {document} {commands} bind:view {work} menus={document.chapter ? chapterMenus(macros) : documentMenus(macros)} {macros} settings={document.chapter ? [] : settingPlaces((path) => document.order.until(openSetting(path)))} bind:pageMenu bind:languagePlace onback={() => pages?.focus()} />
   <BankPicker picking={bank} onclose={() => pages?.focus()} />
 </div>
 

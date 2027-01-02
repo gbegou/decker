@@ -152,8 +152,8 @@ export class SocketBackend implements Backend {
     return path ? withExtension(path, this.kind.extension) : null;
   }
 
-  async chooseNewFolder(): Promise<string | null> {
-    return askPath(say("file.folder"));
+  async chooseNewFolder(name?: string): Promise<string | null> {
+    return askPath(say("file.folder"), name);
   }
 
   async choosePicture(): Promise<string | null> {

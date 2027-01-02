@@ -19,12 +19,13 @@
   import type { Menu } from "$ui/parts/Menus.svelte";
   import PageMenu from "$ui/parts/PageMenu.svelte";
   import Palette from "$ui/parts/Palette.svelte";
+  import type { Place } from "$ui/commands/search";
   import PdfDialog from "$ui/parts/PdfDialog.svelte";
   import type { FileWork } from "$ui/session/fileWork.svelte";
   import type { Window } from "./commands";
 
   /** Where a menu opens, in pixels from the top left of the window. */
-  interface Place {
+  interface Point {
     x: number;
     y: number;
   }
@@ -36,16 +37,18 @@
     menus: Menu[];
     /** The macros, which the palette runs too. */
     macros: Macros;
+    /** The settings of the document, which the palette goes to. */
+    settings: Place[];
     /** Writes the PDF. */
     work: FileWork;
     /** Where the menu of a place on the pages is open, `null` when it is closed. */
-    pageMenu: Place | null;
+    pageMenu: Point | null;
     /** Where the list of languages opens when the status bar asked; `null`: near the top. */
-    languagePlace: Place | null;
+    languagePlace: Point | null;
     /** Gives the keyboard back to the pages. */
     onback: () => void;
   }
-  let { document, commands, view = $bindable(), menus, macros, work, pageMenu = $bindable(), languagePlace = $bindable(), onback }: Props = $props();
+  let { document, commands, view = $bindable(), menus, macros, settings, work, pageMenu = $bindable(), languagePlace = $bindable(), onback }: Props = $props();
 
   /** What choosing a language does for what the list was opened for: the selection or the paragraph. */
   function languagePicked(target: LanguageTarget): (tag: string | null) => void {
@@ -134,7 +137,7 @@
 {#if view.palette}
   <Palette
     {commands}
-    places={macros.places()}
+    places={[...settings, ...macros.places()]}
     onclose={() => {
       view.palette = false;
       onback();

@@ -1856,6 +1856,18 @@ msgctxt "takesLong.stop"
 msgid "Stop"
 msgstr "Arrêter"
 
+#. status
+#: write
+msgctxt "save.waits"
+msgid "The file will be saved when the macro {name} ends"
+msgstr "Le fichier sera enregistré à la fin de la macro {name}"
+
+#. status
+#: write
+msgctxt "save.waitsAnswer"
+msgid "The file will be saved when the macro {name} ends. Answer it in the Macros panel, or cancel it there."
+msgstr "Le fichier sera enregistré à la fin de la macro {name}. Répondez-lui dans le panneau Macros, ou annulez-la."
+
 #. question
 #: write
 msgctxt "fileChanged.question"

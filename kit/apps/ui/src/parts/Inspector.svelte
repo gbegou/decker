@@ -381,21 +381,7 @@
         )}
       />
     </label>
-    <label>
-      <span>{say("code.source")}</span>
-      <!-- Tab in the code would leave the field; code is indented with spaces here. -->
-      <textarea
-        bind:this={codeField}
-        class="code"
-        rows="12"
-        spellcheck="false"
-        {@attach kept(() => code.source, (typed) =>
-          changeBlock((copy) => {
-            if (copy.kind.type === "Code") copy.kind.value.source = typed;
-          }),
-        )}
-      ></textarea>
-    </label>
+    <!-- Before the code, which is long: with two panels open, what is under it is out of sight. -->
     <label>
       <span>{say("code.caption")}</span>
       {#if plainOf(code.caption) === null}
@@ -412,6 +398,21 @@
       {/if}
     </label>
     {@render labelField(block)}
+    <label>
+      <span>{say("code.source")}</span>
+      <!-- Tab in the code would leave the field; code is indented with spaces here. -->
+      <textarea
+        bind:this={codeField}
+        class="code"
+        rows="12"
+        spellcheck="false"
+        {@attach kept(() => code.source, (typed) =>
+          changeBlock((copy) => {
+            if (copy.kind.type === "Code") copy.kind.value.source = typed;
+          }),
+        )}
+      ></textarea>
+    </label>
   {:else if block?.kind.type === "Theorem"}
     {@const theorem = block.kind.value}
     {@const known = THEOREMS.find((kind) => kind === theorem.kind)}

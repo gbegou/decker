@@ -76,6 +76,8 @@ export const write = {
   "takesLong.question": question("Typesetting takes long because of Typst code in this file. Keep waiting?"),
   "takesLong.wait": command("Keep waiting"),
   "takesLong.stop": command("Stop"),
+  "save.waits": status("The file will be saved when the macro {name} ends"),
+  "save.waitsAnswer": status("The file will be saved when the macro {name} ends. Answer it in the Macros panel, or cancel it there."),
   "fileChanged.question": question("Someone else changed this file while you worked on it. Replace it with your version?"),
   "fileChanged.chapters": question("Someone else changed {files} while you worked on it. Replace it with your version?"),
   "fileChanged.replace": command("Replace"),

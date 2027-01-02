@@ -49,7 +49,7 @@ that decker picks what fits.
 
 The settings are in groups. Click a title, such as **Headings**, to open or fold its group: decker remembers which ones
 you keep open. A dot on a folded group means you've changed something in it. If you don't know where a setting is, press
-**Ctrl+Shift+P**, type a word for it, such as "margins" or "footer", and press **Enter**.
+**Ctrl+Shift+P**, type its name or a word in it, such as "title page" or "plural", and press **Enter**.
 
 - **Section number format**: type what the first number should look like: `1.1`, `1.1.`, `I.A.1` or `(a)`. decker counts with a
   1, a, A, i or I that stands alone, and prints the rest as it is. So `Exercise 1` gives "Exercise 1", "Exercise 2", and

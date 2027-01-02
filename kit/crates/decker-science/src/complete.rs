@@ -6,8 +6,9 @@
 //!
 //! 1. the names that **start with** the typed text, in alphabetical order;
 //! 2. then the names that **contain** it, in alphabetical order;
-//! 3. for acronyms and entries, then those whose description (the author, the title) has
-//!    each word typed at the start of one of its own.
+//! 3. after `@`, then the notations whose **symbol** starts with it (`C_d`, or `Cd`);
+//! 4. after `@`, then those whose description (the author, the title) has each word typed at
+//!    the start of one of its own.
 //!
 //! Upper and lower case are the same when matching and when ordering. An empty typed text
 //! matches everything.
@@ -60,6 +61,8 @@ enum Fit {
     StartsWith,
     /// The label holds the typed text further on.
     Contains,
+    /// Its symbol starts with the typed text.
+    Symbol,
     /// What is said of it has each word typed.
     Says,
 }
@@ -96,8 +99,31 @@ fn fit(label: &str, typed: &str) -> Option<Fit> {
     }
 }
 
-/// The candidates that fit `typed`, best first, `limit` at most; with `by_words`, also by what is said of them.
-fn ranked(candidates: impl Iterator<Item = Candidate>, typed: &str, by_words: bool, limit: usize) -> Vec<Candidate> {
+/// The letters of a symbol as a person types them after `@`: `C_d`, `C_(d)` and `Cd` are the same.
+fn letters(symbol: &str) -> String {
+    symbol.chars().filter(|letter| letter.is_alphanumeric()).collect::<String>().to_lowercase()
+}
+
+/// Whether a notation whose detail is `detail` has a symbol that starts with `typed`. One letter has to be the whole of
+/// it: many symbols start with a `C`.
+fn has_symbol(detail: &str, typed: &str) -> bool {
+    let (symbol, typed) = (letters(detail.split(": ").next().unwrap_or_default()), letters(typed));
+    symbol == typed && !typed.is_empty() || typed.chars().count() > 1 && symbol.starts_with(&typed)
+}
+
+/// What the candidates are found by, beside their name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Also {
+    /// Nothing else.
+    Nothing,
+    /// What is said of them.
+    Words,
+    /// Their symbol, and what is said of them: notations.
+    SymbolAndWords,
+}
+
+/// The candidates that fit `typed`, best first, `limit` at most.
+fn ranked(candidates: impl Iterator<Item = Candidate>, typed: &str, also: Also, limit: usize) -> Vec<Candidate> {
     let typed = typed.to_lowercase();
     let folded = crate::bib::fold(&typed);
     // Each candidate that fits, with what orders it: how it fits, then its label without
@@ -105,8 +131,11 @@ fn ranked(candidates: impl Iterator<Item = Candidate>, typed: &str, by_words: bo
     let mut fitting: Vec<((Fit, String, String), Candidate)> = candidates
         .filter_map(|candidate| {
             let lower = candidate.label.to_lowercase();
-            let says = || by_words && has_words(&crate::bib::fold(&candidate.detail), &folded);
-            let how = fit(&lower, &typed).or_else(|| says().then_some(Fit::Says))?;
+            let symbol = || also == Also::SymbolAndWords && has_symbol(&candidate.detail, &typed);
+            let says = || also != Also::Nothing && has_words(&crate::bib::fold(&candidate.detail), &folded);
+            let how = fit(&lower, &typed)
+                .or_else(|| symbol().then_some(Fit::Symbol))
+                .or_else(|| says().then_some(Fit::Says))?;
             Some(((how, lower, candidate.label.clone()), candidate))
         })
         .collect();
@@ -154,8 +183,30 @@ fn entry_detail(entry: &BibEntry) -> String {
 /// Typst and the description in `language` (in the default language of the set when not
 /// translated, or when `language` is empty).
 pub fn notations(set: &NotationSet, typed: &str, language: &str, limit: usize) -> Vec<Candidate> {
-    let all = set.notations.iter().map(|n| Candidate::named(&n.name, notation_detail(set, n, language)));
-    ranked(all, typed, false, limit)
+    ranked(named_notations(set, language), typed, Also::Nothing, limit)
+}
+
+/// The notations of `set` that fit `typed` after `@`: by their name as in a formula, by their symbol, or by the words of
+/// their description.
+///
+/// ```
+/// use decker_science::complete;
+/// use decker_science::NotationSet;
+///
+/// let set = NotationSet::from_toml("[notations.cdis]\nsymbol = 'C_d'\ndescription = 'Discharge coefficient'\n")?;
+/// for typed in ["cdis", "C_d", "cd", "disch", "coeff", "coefficient disch"] {
+///     assert_eq!(complete::notations_by_words(&set, typed, "en", 5).len(), 1, "{typed}");
+/// }
+/// assert!(complete::notations_by_words(&set, "charge", "en", 5).is_empty());
+/// # Ok::<(), decker_science::NotationError>(())
+/// ```
+pub fn notations_by_words(set: &NotationSet, typed: &str, language: &str, limit: usize) -> Vec<Candidate> {
+    ranked(named_notations(set, language), typed, Also::SymbolAndWords, limit)
+}
+
+/// Every notation of a set, as a candidate.
+fn named_notations<'a>(set: &'a NotationSet, language: &'a str) -> impl Iterator<Item = Candidate> + 'a {
+    set.notations.iter().map(move |one| Candidate::named(&one.name, notation_detail(set, one, language)))
 }
 
 /// The acronyms and abbreviations of `set` whose name or words fit `typed`, `limit` at most.
@@ -175,7 +226,7 @@ pub fn notations(set: &NotationSet, typed: &str, language: &str, limit: usize) -
 /// ```
 pub fn acronyms(set: &NotationSet, typed: &str, language: &str, limit: usize) -> Vec<Candidate> {
     let all = set.acronyms.iter().map(|a| Candidate::named(&a.name, acronym_detail(set, a, language)));
-    ranked(all, typed, true, limit)
+    ranked(all, typed, Also::Words, limit)
 }
 
 /// The entries of a bibliography whose key, author, year or title fits `typed`, `limit` at most.
@@ -197,7 +248,12 @@ pub fn references(bib: &BibFile, typed: &str, limit: usize) -> Vec<Candidate> {
 /// The entries given that fit `typed`, `limit` at most, as [`references`] gives them:
 /// for entries that are not all those of one file.
 pub fn entries<'a>(entries: impl IntoIterator<Item = &'a BibEntry>, typed: &str, limit: usize) -> Vec<Candidate> {
-    ranked(entries.into_iter().map(|entry| Candidate::named(&entry.key, entry_detail(entry))), typed, true, limit)
+    ranked(
+        entries.into_iter().map(|entry| Candidate::named(&entry.key, entry_detail(entry))),
+        typed,
+        Also::Words,
+        limit,
+    )
 }
 
 #[cfg(test)]
@@ -264,6 +320,22 @@ mod tests {
         assert_eq!(details("en"), ["arrow(u): Velocity", "nu: Viscosity", "omega"]);
         assert_eq!(details("de"), details(""), "an unknown language is the default one");
         assert_eq!(notations(&set, "v", "", 1)[0].insert, "velocity");
+    }
+
+    #[test]
+    fn a_notation_found_by_its_symbol_comes_before_one_found_by_its_words() {
+        let set = NotationSet::from_toml(
+            "[notations.speed]\nsymbol = 'U_oo'\ndescription = 'Flow speed'\n\
+             [notations.drag]\nsymbol = 'C_(x)'\ndescription = 'Uo of the tank'\n\
+             [notations.chord]\nsymbol = 'c'\n",
+        )
+        .unwrap();
+        let found = |typed: &str| labels(&notations_by_words(&set, typed, "", 10)).join(" ");
+        assert_eq!((found("U_o"), found("uo")), ("speed".to_string(), "speed drag".to_string()));
+        assert_eq!(found("C_x"), "drag");
+        // One letter: the names with it, and the symbol that is that letter.
+        assert_eq!(found("c"), "chord");
+        assert_eq!(found("_"), "");
     }
 
     #[test]

@@ -10,9 +10,10 @@
 <script lang="ts">
   import { keptFields, provideUnsent } from "../document/kept.svelte";
   import { tick } from "svelte";
-  import { CAPTION_GROUPS, captionGroups, changedKinds, withKind, withoutKind } from "../document/captionFields";
+  import { captionGroups, changedKinds, withKind, withoutKind } from "../document/captionFields";
   import { LAYOUT, PAPERS, paperOf, withChapterSize } from "../document/fields";
   import { openGroups, setGroup } from "../document/folds";
+  import { OWN_FIELDS, whereIs } from "../document/settings";
   import { institutionsOf, setInstitutions } from "../document/authors";
   import { tagsAmong } from "../document/editions.svelte";
   import type { OpenDocument } from "../document/open.svelte";
@@ -179,9 +180,10 @@
     const { name, done } = wanted;
     wanted = null;
     const group = LAYOUT.find((group) => group.fields.some((field) => field.path === name));
-    if (group) fold(group.title, true);
-    // The fields found by their names are those of the whole document.
-    if (group && CAPTION_GROUPS.includes(group.title)) kind = null;
+    const place = whereIs(name);
+    if (place.group) fold(place.group, true);
+    // The fields found by their names are those of the whole document, but for what only a kind has.
+    if (place.group) kind = place.kind;
     // The fields are drawn after this: `tick` waits for them.
     void tick().then(() => {
       // One that does nothing now is not there ("Left" on one side of the sheet): what it needs is.
@@ -233,7 +235,7 @@
     {@const title = plainOf(meta.title)}
     {@const summary = plainOf(meta.summary)}
     <label>
-      <span>{say("whole.documentTitle")}</span>
+      <span>{say(OWN_FIELDS.Title)}</span>
       {#if title === null}
         <em data-title-part="Title" tabindex="-1">{say("whole.inSource")}</em>
       {:else}
@@ -246,7 +248,7 @@
     </label>
 
     <fieldset>
-      <legend>{say("whole.authors")}</legend>
+      <legend>{say(OWN_FIELDS.Authors)}</legend>
       {#each meta.authors as author, rank}
         <div class="author" role="group" aria-label={author.name || say("whole.authorName")}>
           <input
@@ -293,7 +295,7 @@
     </fieldset>
 
     <label>
-      <span>{say("whole.summary")}</span>
+      <span>{say(OWN_FIELDS.Summary)}</span>
       {#if summary === null}
         <em data-title-part="Summary" tabindex="-1">{say("whole.inSource")}</em>
       {:else}
@@ -305,7 +307,7 @@
       {/if}
     </label>
     <label>
-      <span>{say("whole.keywords")}</span>
+      <span>{say(OWN_FIELDS.Keywords)}</span>
       <WrappedField
         long={meta.keywords.join(", ")}
         data-title-part="Keywords"
@@ -314,18 +316,18 @@
       />
     </label>
     <label>
-      <span>{say("whole.date")}</span>
+      <span>{say(OWN_FIELDS.date)}</span>
       <input data-field="date" {@attach kept(() => meta?.date, (typed) => changeMeta((copy) => (copy.date = typed.trim())))} />
     </label>
     <!-- The language with its region: the dictionary, the hyphenation and the quotes follow it. -->
-    <LanguageSelect label={say("whole.language")} value={meta.language || "en"} onchoose={(tag) => setLanguage(tag ?? "en")} />
+    <LanguageSelect label={say(OWN_FIELDS.language)} value={meta.language || "en"} onchoose={(tag) => setLanguage(tag ?? "en")} />
 
     <Editions editions={meta.editions} {hasAnswers} {points} onchange={(change) => changeMeta((copy) => change(copy.editions))} />
     <Tags {tags} settings={meta.tags} onchange={setTag} onrename={(from, to) => document.run({ type: "RenameTag", value: { from, to } })} />
 
     <h2>{say("layout.title")}</h2>
     <label>
-      <span>{say("layout.base")}</span>
+      <span>{say(OWN_FIELDS.base)}</span>
       <!-- Starting from another layout replaces every option by those of that layout. -->
       <select
         data-field="base"
@@ -341,7 +343,7 @@
       </select>
     </label>
     <label>
-      <span>{say("layout.paper")}</span>
+      <span>{say(OWN_FIELDS.paper)}</span>
       <select
         data-field="paper"
         value={String(paperOf(layout) ?? "other")}

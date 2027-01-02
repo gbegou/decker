@@ -2,10 +2,12 @@
 //!
 //! A person types `"word"` and `l'eau`; Typst prints “word” in English, „word“ in German, « word » in French, and
 //! decides at each mark whether it opens or closes. A file for LaTeX or Word has to hold the marks themselves. They
-//! are not chosen again here: the rules are those of Typst (`SmartQuoter`), so that a file says what the PDF says.
+//! are not chosen again here: the rules are those of Typst (`SmartQuoter`), so that a file says what the PDF says. What
+//! is surely an apostrophe is known before Typst is asked, here as on the pages (`decker_text::language::apostrophes`).
 
 use std::borrow::Cow;
 
+use decker_text::language::apostrophes;
 use decker_text::{Change, InlineKind, Text};
 use typst::foundations::Smart;
 use typst::text::{is_default_ignorable, Lang, Region, SmartQuoter, SmartQuotes};
@@ -35,19 +37,26 @@ pub fn with_printed_quotes<'t>(text: &'t Text, language: &str) -> Cow<'t, Text> 
     let straight = Smart::Auto;
     let (mut quoter, mut before) = (SmartQuoter::new(), None);
     let mut inlines = Vec::with_capacity(text.inlines().len());
-    for (inline, own) in text.inlines().iter().zip(text.languages()) {
+    let words = |rank: usize| Some(text.inlines().get(rank)?.as_run()?.text.as_str());
+    for (rank, (inline, own)) in text.inlines().iter().zip(text.languages()).enumerate() {
         let mut inline = inline.clone();
         let removed = inline.revision.as_ref().is_some_and(|revision| revision.change == Change::Deleted);
         // What a tracked change removes opens and closes nothing for what stays.
         let (kept, last) = (quoter.clone(), before);
         match &mut inline.kind {
             InlineKind::Run(run) => {
+                let last = rank.checked_sub(1).and_then(words).and_then(|words| words.chars().next_back());
+                let next = words(rank + 1).and_then(|words| words.chars().next());
+                let typed = match run.style.code {
+                    true => Cow::Borrowed(run.text.as_str()),
+                    false => apostrophes(&run.text, last, next, own.unwrap_or(language)),
+                };
                 let (language, region) = split_tag(own.unwrap_or(language)).unwrap_or_else(|| ("en".into(), None));
                 let language = language.parse().unwrap_or(Lang::ENGLISH);
                 let region = region.and_then(|region| region.parse::<Region>().ok());
                 let quotes = SmartQuotes::get(&straight, language, region, false);
                 let mut printed = String::with_capacity(run.text.len());
-                for letter in run.text.chars() {
+                for letter in typed.chars() {
                     let start = printed.len();
                     if matches!(letter, '"' | '\'') && !run.style.code {
                         printed.push_str(quoter.quote(before, &quotes, letter == '"'));
@@ -94,18 +103,38 @@ pub fn printed_quotes(text: &str, language: &str) -> String {
 /// assert_eq!(typed("“Auto”", "de"), "“Auto”");
 /// ```
 pub fn with_typed_quotes<'t>(text: &'t Text, language: &str) -> Cow<'t, Text> {
-    let typed = |curved: char| {
-        let inlines = text.inlines().iter().cloned().map(|mut inline| {
-            if let InlineKind::Run(run) = &mut inline.kind {
-                run.text = typed(&run.text, curved);
-            }
-            inline
-        });
-        Text::from_inlines(inlines.collect())
-    };
-    // “ and ” are the first marks of some languages, and those inside « » in others: whichever gives the text again.
-    let found = ['"', '\''].into_iter().map(typed).find(|typed| *with_printed_quotes(typed, language) == *text);
-    found.map_or(Cow::Borrowed(text), Cow::Owned)
+    let words = |text: &Text, rank: usize| text.inlines()[rank].as_run().map(|run| run.text.clone());
+    // “ and ” are the first marks of some languages, and those inside « » in others: `"` or `'`, for each run, since
+    // a paragraph can have both languages.
+    let mut marks = vec!['"'; text.inlines().len()];
+    for rank in 0..marks.len() {
+        if !words(text, rank).is_some_and(|words| words.contains(['“', '”', '„'])) {
+            continue;
+        }
+        let printed = with_printed_quotes(&typed_text(text, &marks), language).into_owned();
+        if words(&printed, rank) != words(text, rank) {
+            marks[rank] = '\'';
+        }
+    }
+    let typed = typed_text(text, &marks);
+    let is_same = *with_printed_quotes(&typed, language) == *text;
+    if is_same {
+        Cow::Owned(typed)
+    } else {
+        Cow::Borrowed(text)
+    }
+}
+
+/// A text with straight marks, and the one that “ and ” become in each of its elements.
+fn typed_text(text: &Text, marks: &[char]) -> Text {
+    let inlines = text.inlines().iter().zip(marks).map(|(inline, mark)| {
+        let mut inline = inline.clone();
+        if let InlineKind::Run(run) = &mut inline.kind {
+            run.text = typed(&run.text, *mark);
+        }
+        inline
+    });
+    Text::from_inlines(inlines.collect())
 }
 
 /// The characters with a straight mark for each mark of any language, `curved` for “ and ”. In French a narrow space
@@ -160,6 +189,24 @@ mod tests {
         // Meant straight in a file made elsewhere: it stays.
         let mixed = Text::plain("\"a\" and “b”");
         assert_eq!(with_typed_quotes(&mixed, "en").to_plain(), "\"a\" and “b”");
+    }
+
+    #[test]
+    fn a_year_cut_short_opens_no_quotation() {
+        for (language, typed, printed) in [
+            (
+                "it",
+                "Gli anni '90 e l'arte di un po' d'acqua, \"l'oro\".",
+                "Gli anni ’90 e l’arte di un po’ d’acqua, «l’oro».",
+            ),
+            ("fr", "L'été '90 et l'eau, \"l'or '68\".", "L’été ’90 et l’eau, «\u{202f}l’or ’68\u{202f}»."),
+            ("es", "Los '80 y \"los '90\"", "Los ’80 y «los ’90»"),
+            ("de", "Die '90er, \"wie geht's\" und 'so'", "Die ’90er, „wie geht’s“ und ‚so‘"),
+            ("en", "The '90s, 'the tank's 80's' and \"it's '99\"", "The ’90s, ‘the tank’s 80’s’ and “it’s ’99”"),
+            ("nl", "'s Avonds in '90, 'zo is 't hier', 't", "’s Avonds in ’90, ‘zo is ’t hier’, ’t"),
+        ] {
+            assert_eq!(printed_quotes(typed, language), printed, "{language}");
+        }
     }
 
     #[test]

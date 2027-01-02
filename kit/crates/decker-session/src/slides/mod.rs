@@ -66,6 +66,7 @@ use decker_typeset::{Files, Patience};
 
 use crate::companions::Companions;
 use crate::folder::{Folder, FolderError, Written};
+use crate::history::OpenStep;
 use crate::library::Library;
 use crate::notation_library::NotationLibrary;
 use crate::open::Outside;
@@ -145,9 +146,8 @@ pub struct OpenPresentation {
     /// The style set at a bare caret (bold, then type), with the caret it was set at:
     /// the next letters typed there take it. Forgotten once the selection moves.
     caret_style: Option<(Selection, CharStyle)>,
-    /// The step a script has open: the depth of the history when it began, and its name
-    /// (see `script.rs`).
-    step: Option<(usize, String)>,
+    /// The step a script has open (see `script.rs`).
+    step: Option<OpenStep>,
     /// The person's library of entries, read when an entry is first looked for.
     library: Library,
     /// The person's library of notations, likewise.

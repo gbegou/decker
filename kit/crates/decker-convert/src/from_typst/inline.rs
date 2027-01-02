@@ -9,7 +9,7 @@
 
 use typst_syntax::ast::{self, AstNode};
 
-use decker_text::language::ordinary_spaces;
+use decker_text::language::{ordinary_spaces, typed_apostrophes};
 use decker_text::markdown;
 use decker_text::Text;
 
@@ -100,8 +100,10 @@ fn wrapped(inside: &str, open: &str, close: &str) -> String {
 impl Importer<'_> {
     /// The text of elements of markup.
     pub(super) fn text_of(&mut self, exprs: &[ast::Expr]) -> Text {
-        // Typst reads a sign and the space beside it as two elements: the spaces are seen to here.
+        // Typst reads a sign and the space beside it as two elements: the spaces are seen to here, and the
+        // apostrophes with them.
         let source = ordinary_spaces(&self.markdown(exprs));
+        let source = typed_apostrophes(&source, &self.language_in_force());
         markdown::read(source.trim(), &self.names)
     }
 

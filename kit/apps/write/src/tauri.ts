@@ -143,9 +143,9 @@ export class TauriBackend implements Backend {
     return path ? withExtension(path, DOCUMENT_FILE.extension) : null;
   }
 
-  async chooseNewFolder(): Promise<string | null> {
+  async chooseNewFolder(name?: string): Promise<string | null> {
     // The name the person gives is that of the folder, which decker makes.
-    return this.boxes.save(say("file.saveAsFolder"), say("file.untitled"));
+    return this.boxes.save(say("file.saveAsFolder"), name || say("file.untitled"));
   }
 
   async choosePicture(): Promise<string | null> {

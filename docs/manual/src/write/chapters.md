@@ -23,7 +23,7 @@ The folder now contains:
 | `document.md` | the title block, the layout, anything before the first chapter, and the chapter list |
 | `chapters/tank.md` | one chapter, named after its label or its title |
 | `references.bib`, `notations.toml`, `figures/` | what all the chapters share |
-| `chapters/.places` | the page each chapter starts on, so that one opened or built alone has the right page numbers. decker writes it: you can delete it, and it comes back |
+| `chapters/.places` | the page each chapter starts on, so that one opened or built alone has the right page numbers. decker writes it. If a page number looks wrong, delete this file: it comes back with the right pages |
 
 A chapter runs from one Heading 1 to the next. The bibliography, the index and any other lists at the end stay in
 `document.md`. So does a chapter you add later, until you choose the command again.

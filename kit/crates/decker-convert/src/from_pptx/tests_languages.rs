@@ -79,6 +79,19 @@ fn the_most_common_language_is_the_presentations() {
     assert_eq!(languages(&back), [None, Some("fr".to_string())]);
 }
 
+/// The same marks are the first ones in German and those inside « » in French: each passage has its own.
+#[test]
+fn the_marks_come_back_in_a_paragraph_of_two_languages() {
+    let runs = [("Dit 'Haus', \"bold\", ", None), ("a \"deux\" c'est", Some("fr")), (" et ", None)];
+    let made = presentation("fr", &[&runs[..], &[("ein \"Uhr\"", Some("de")), (" \"fin\".", None)]].concat());
+    let place = tempfile::tempdir().expect("a folder");
+    let written = write(&made.every_slide(), place.path()).expect("written");
+    let back = read(&written.bytes).expect("read").presentation;
+    let ElementKind::Text(text) = &back.slides()[0].elements[0].kind else { panic!("a text") };
+    let expected = "Dit 'Haus', \"bold\", a \"deux\" c'est et ein \"Uhr\" \"fin\".";
+    assert_eq!(text.body.paragraphs[0].text.to_plain(), expected);
+}
+
 /// The marks are those of the PDF, in the language of each passage and of each element; those typed come back.
 #[test]
 fn quotation_marks_are_those_of_the_language_and_come_back_as_typed() {

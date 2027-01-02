@@ -14,6 +14,8 @@ Keep typing to shorten the list:
 | `@fig:tank` | the same, but only among the figures |
 | `@2` | anything with that number |
 | `@orbach foam` | a paper, from its author, its year or words in its title |
+| `@C_d` | a notation, from its symbol (`@Cd` works too) |
+| `@disch` | a notation or an acronym, from its name or a word in its description |
 
 Once you've typed something, the list also looks in your [bibliography library](../library/bibliography.md) and your
 [notation library](../library/notations.md). Choose something from there, and decker adds it to the document.

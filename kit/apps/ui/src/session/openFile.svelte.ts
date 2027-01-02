@@ -12,6 +12,7 @@ import { CallFailed, type Backend } from "../backend/backend";
 import { browserKeyboard } from "../commands/keyboard";
 import { messageOf } from "../diagnosis/lines";
 import { InOrder } from "../document/order";
+import type { MacroEvent } from "../wire/MacroEvent";
 import type { PdfChecked } from "../document/pdf";
 import { Unsent } from "../document/unsent";
 import { VersionCalls } from "../document/versions";
@@ -228,8 +229,28 @@ export abstract class OpenFile {
     return reply.type === "PdfCheck" ? reply.value : null;
   }
 
+  /** The macro that runs on it, by its name, and whether it asks the person something; `null` when none does. */
+  macro = $state.raw<{ name: string; asks: boolean } | null>(null);
+  /** Whether the person asked to save while a macro runs: it is done when the macro ends. */
+  saveWaits = $state(false);
+
+  /** Saves, now or when the macro that runs has ended: what it did so far may still be taken back. */
   save(): void {
-    void this.saveNow();
+    if (this.macro) this.saveWaits = true;
+    else void this.saveNow();
+  }
+
+  /** Follows the macro that runs. Once it has ended, whichever way, what the person asked to save is saved. */
+  private followMacro(event: MacroEvent): void {
+    if (event.type === "Started") this.macro = { name: event.value.name, asks: false };
+    else if (event.type === "Asks" && this.macro) this.macro = { ...this.macro, asks: true };
+    else if (event.type === "Output" && this.macro?.asks) this.macro = { ...this.macro, asks: false };
+    else if (event.type === "Finished") {
+      this.macro = null;
+      const waits = this.saveWaits;
+      this.saveWaits = false;
+      if (waits) void this.saveNow();
+    }
   }
 
   /** Saves, and gives whether the file holds the work now. */
@@ -556,6 +577,9 @@ export abstract class OpenFile {
         break;
       case "Saved":
         this.heard(false);
+        break;
+      case "Macro":
+        this.followMacro(event.value);
         break;
       case "Outside":
         this.outside = event.value;

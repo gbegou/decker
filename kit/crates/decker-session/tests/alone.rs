@@ -347,6 +347,27 @@ fn a_chapter_starts_where_it_is_and_not_where_another_names_it() {
     assert_eq!(first, Some(3));
 }
 
+/// Pages that another decker counted, with a fault mended since, are not believed: the document is typeset whole again.
+#[test]
+fn the_pages_an_older_decker_left_are_not_trusted() {
+    let place = thesis();
+    let engine = Engine::new();
+    let choices = PdfChoices::default();
+    let open = || OpenDocument::open(place.path(), "Ana").expect("opens").0;
+    let mut whole = open();
+    whole.refresh(&engine);
+    built(&whole, &engine, &choices);
+    assert!(open().chapter_as_built("chapters/tank.md", &choices).is_some(), "nothing changed");
+    let file = place.path().join("chapters/.places");
+    let kept = text_of(place.path(), "chapters/.places");
+    let ours = kept.lines().find(|line| line.starts_with("decker = ")).expect("who made it").to_string();
+    // One that wrote its version only, and one of the same version built another day.
+    for other in ["", " 1 1"].map(|build| format!("decker = \"{}{build}\"", env!("CARGO_PKG_VERSION"))) {
+        std::fs::write(&file, kept.replace(&ours, &other)).expect("written");
+        assert!(open().chapter_as_built("chapters/tank.md", &choices).is_none(), "{other}");
+    }
+}
+
 /// The forms of a reference show the page it leads to, also in a chapter open alone.
 #[test]
 fn the_forms_of_a_reference_say_the_real_page() {

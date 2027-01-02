@@ -31,8 +31,8 @@ Numbers follow your document's language, so `val.D1` prints 0,250 m in French. N
 print with a power of ten.
 
 If you change a value's name, your formulas change with it. If you type a name that has no value,
-a red box takes the formula's place and tells you: "No value is named P." Correct the name, or add the value.
-**View, Problems** lists these names too, and the values you never use.
+the formula turns red in your text, such as `val.P`, and **View, Problems** says "No value is named P." An equation
+on a line of its own says it on the page, in a red box. Correct the name, or add the value. **Problems** also lists the values you never use.
 
 ## Let decker compute a value
 

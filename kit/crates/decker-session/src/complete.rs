@@ -163,25 +163,23 @@ impl Names<'_> {
         offers
     }
 
-    /// The notations offered after `@`, and what only the notation library has. Nothing until something is typed: they
-    /// are many, and the person mostly looks for a figure or a paper.
+    /// The notations offered after `@`, found by their name, their symbol or the words of their description, and what
+    /// only the notation library has. That only once something is typed: a library is long.
     fn notations_after_at(&self, typed: &str, limit: usize) -> Vec<Offer> {
-        if typed.is_empty() {
-            return Vec::new();
-        }
         let mine = self.companions.notations.as_ref();
         let mut offers = Vec::new();
         if let Some(mine) = mine {
-            offers.extend(offers_of(Offered::Notation, complete::notations(mine, typed, self.language, limit)));
+            offers
+                .extend(offers_of(Offered::Notation, complete::notations_by_words(mine, typed, self.language, limit)));
         }
-        if let Some(library) = self.notation_library {
+        if let Some(library) = self.notation_library.filter(|_| !typed.is_empty()) {
             // What the document has already, under the same name, is offered above.
             let is_new = |one: &Candidate| mine.is_none_or(|mine| mine.entry(&one.insert).is_none());
             let all = library.notations.len() + library.acronyms.len();
             let first = |found: Vec<Candidate>| found.into_iter().filter(is_new).take(limit).collect();
             let acronyms = first(complete::acronyms(library, typed, self.language, all));
             offers.extend(offers_of(Offered::LibraryAcronym, acronyms));
-            let notations = first(complete::notations(library, typed, self.language, all));
+            let notations = first(complete::notations_by_words(library, typed, self.language, all));
             offers.extend(offers_of(Offered::LibraryNotation, notations));
         }
         offers
@@ -300,6 +298,9 @@ mod tests {
         );
         assert_eq!(found[6].1, "wake2001", "nor an entry it has");
         let none = offered("");
+        // After `@`, and in a formula.
+        assert_eq!(none.iter().filter(|(kind, ..)| *kind == Offered::Notation).count(), 2, "{none:?}");
+        assert!(!none.iter().any(|(kind, ..)| matches!(kind, Offered::LibraryNotation)), "{none:?}");
         assert!(!none.iter().take(4).any(|(kind, ..)| matches!(kind, Offered::LibraryAcronym)), "{none:?}");
         assert_eq!(found[0].1, "sec:waves");
         assert_eq!(found[0].2, "Section 1: Waves in deep water");

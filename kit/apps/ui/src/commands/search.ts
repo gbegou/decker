@@ -9,6 +9,11 @@ export interface Named {
   first?: readonly string[];
   /** Whether letters here and there are not enough to find it: a title has all of them somewhere. */
   isWhole?: boolean;
+  /**
+   * Whether it is a setting of a panel (`document/settings.ts`): there are a hundred, whose names have common words. They
+   * come after the commands whose name has what was typed: "pdf" is for exporting before it is for links.
+   */
+  isSetting?: boolean;
 }
 
 /** Somewhere to go, among the commands: a slide, a macro. */
@@ -19,6 +24,8 @@ export interface Place {
   aside?: string;
   /** What it is of, at the end of its line: the menu of a macro. */
   note?: string;
+  /** Whether it is a setting (`Named`). */
+  isSetting?: boolean;
   go: () => void;
 }
 
@@ -82,10 +89,15 @@ function comesFirst(item: Named, typed: string): boolean {
   return needle.length >= FIRST_LETTERS && (item.first ?? []).some((word) => bare(word).startsWith(needle) || needle === `${bare(word)}s`);
 }
 
+/** The score of a setting whose whole name was typed: after a name with a word that starts so, before one that has it inside. */
+const OWN_NAME = 2.5;
+
 /** How well an item answers what was typed. Its other words count after its name, and before scattered letters. */
 function scoreOf(item: Named, typed: string): number | null {
   if (comesFirst(item, typed)) return -1;
   const named = score(item.name, typed);
+  // A setting typed whole is what was looked for, unless a command has a word that starts so.
+  if (item.isSetting && named !== null) return named === 0 ? OWN_NAME : SCATTERED - 0.25 + named / 100;
   if (named !== null && named < SCATTERED) return named;
   const other = otherWord(item, typed);
   if (other === undefined) return named;
@@ -97,7 +109,8 @@ function scoreOf(item: Named, typed: string): number | null {
 export function matching<Item extends Named>(items: readonly Item[], typed: string): Item[] {
   const scored = items.flatMap((item, rank) => {
     const found = scoreOf(item, typed);
-    return found === null || (item.isWhole && found >= SCATTERED) ? [] : [{ item, found, rank }];
+    const whole = item.isWhole && (score(item.name, typed) ?? SCATTERED) >= SCATTERED;
+    return found === null || whole ? [] : [{ item, found, rank }];
   });
   scored.sort((a, b) => a.found - b.found || a.rank - b.rank);
   return scored.map((entry) => entry.item);

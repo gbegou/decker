@@ -523,6 +523,22 @@ mod tests {
     }
 
     #[test]
+    fn a_year_cut_short_beside_a_word_with_an_apostrophe_is_no_quotation_on_the_pages() {
+        // Typst itself guesses from the character before a mark only: what it is given has the apostrophes already.
+        for (language, typed, written) in [
+            ("it", "Gli anni '90 e l'arte, \"oggi\"", "Gli anni ’90 e l’arte, \"oggi\""),
+            ("en", "The '90s and it's \"new\"", "The ’90s and it’s \"new\""),
+        ] {
+            let mut document = Document::new();
+            document.meta.language = language.to_string();
+            document.push(BlockKind::Paragraph(Paragraph { text: Text::plain(typed) }));
+            let typeset = typeset(&Engine::new(), &document, &Files::none(), &Options::default()).unwrap();
+            let source = typeset.written.source.replace('\\', "");
+            assert!(source.contains(written), "{source}");
+        }
+    }
+
+    #[test]
     fn a_box_names_the_value_that_is_missing() {
         let mut document = Document::new();
         let equation = decker_doc::Equation { source: "P = val.P".into(), ..decker_doc::Equation::default() };

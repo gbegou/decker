@@ -520,6 +520,13 @@ fn quotation_marks_are_those_of_the_language_and_no_straight_one_is_left() {
     }
 }
 
+/// A year cut short opens no quotation, and the word after it closes none.
+#[test]
+fn a_year_cut_short_keeps_its_apostrophe() {
+    let tex = written("+++\nlanguage = \"it\"\n+++\n\nGli anni '90 e l'arte, \"oggi\" e '68.\n").tex;
+    assert!(tex.contains("Gli anni ’90 e l’arte, «oggi» e ’68."), "{tex}");
+}
+
 #[test]
 fn a_german_listing_is_written_without_a_straight_mark_around_it() {
     let tex = written("+++\nlanguage = \"de\"\n+++\n\n```python\nprint(\"日\")\n```\n").tex;

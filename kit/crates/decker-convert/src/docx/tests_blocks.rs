@@ -514,6 +514,12 @@ fn quotation_marks_are_those_that_decker_prints() {
 }
 
 #[test]
+fn a_year_cut_short_keeps_its_apostrophe() {
+    let document = body("+++\nlanguage = \"es\"\n+++\n\nLos años '90 y \"hoy\", de '68 a '72.\n");
+    assert!(document.contains("Los años ’90 y «hoy», de ’68 a ’72."), "{document}");
+}
+
+#[test]
 fn listings_and_theorems_are_numbered_as_the_figures() {
     let text = "+++\n[layout.numbering]\nfigures_by_section = true\n+++\n\n# One\n\n# Two\n\n\
                 ::: {.lemma}\nB.\n:::\n\n```python\n1\n```\n\n: Code. {#lst:a}\n";

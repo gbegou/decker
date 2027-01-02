@@ -25,10 +25,22 @@ const MOST: (usize, u64) = (3000, 300_000_000);
 /// are read: the texts a document is made from.
 const TEXTS: [&str; 9] = ["md", "toml", "typ", "bib", "csl", "yaml", "yml", "csv", "json"];
 
-/// Each file a document can be made from, with a print of what it holds, and the version of decker, which can lay
-/// pages out in another way. `None` when there are too many.
+/// Which decker is running: its version, with the size and the date of the program. Another one may lay pages out in
+/// another way, or have mended a fault in how it counts them, and two builds can have the same version: the pages an
+/// older one left are not trusted.
+fn this_decker() -> String {
+    let program = std::env::current_exe().and_then(std::fs::metadata);
+    let of_file = program.ok().map(|file| {
+        let made = file.modified().ok().and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok());
+        format!(" {} {}", file.len(), made.unwrap_or_default().as_secs())
+    });
+    format!("{}{}", env!("CARGO_PKG_VERSION"), of_file.unwrap_or_default())
+}
+
+/// Each file a document can be made from, with a print of what it holds, and the decker it was made with
+/// ([`this_decker`]). `None` when there are too many.
 fn prints(folder: &Path) -> Option<BTreeMap<String, String>> {
-    let mut found = BTreeMap::from([(String::from("decker"), env!("CARGO_PKG_VERSION").to_string())]);
+    let mut found = BTreeMap::from([(String::from("decker"), this_decker())]);
     let mut bytes = 0;
     let mut folders = vec![folder.to_path_buf()];
     while let Some(inside) = folders.pop() {

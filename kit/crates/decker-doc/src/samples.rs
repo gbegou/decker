@@ -56,6 +56,15 @@ fn example(kind: &Kind, count: usize, layout: &ResolvedLayout) -> Target {
         Counted::Table if layout.numbering.roman_tables => "I".repeat(count),
         _ => count.to_string(),
     };
+    // In a book they are counted in each chapter: the example is in the second, where that shows.
+    let by_section = match kind.counted {
+        Counted::Equation => layout.numbering.equations_by_section,
+        Counted::Figure | Counted::Panel | Counted::Table | Counted::Code | Counted::Theorem => {
+            layout.numbering.figures_by_section
+        }
+        _ => false,
+    };
+    let text = if by_section { format!("2.{text}") } else { text };
     let own = layout.headings.numbering.as_ref().and_then(Pattern::word);
     let word = match kind.counted {
         Counted::Section | Counted::Chapter => own.map_or_else(|| layout.name_of(&kind.key), String::from),
@@ -106,7 +115,7 @@ fn sample(kind: &Kind, layout: &ResolvedLayout, language: &str) -> KindSample {
     };
     let look = layout.caption(&kind.key);
     let number = match kind.counted {
-        Counted::Equation => String::from("(1)"),
+        Counted::Equation => format!("({})", labels["1"].number.text),
         Counted::Panel => String::from("(a)"),
         // What no reference leads to has no number.
         _ if !has.reference => String::new(),
@@ -223,6 +232,17 @@ mod tests {
             "Table 1\nThe tank|Table 1 on page 12|Table 1 on page 12, Table 2 on page 12 and Table 3 on page 12"
         );
         assert!(found["section"].starts_with("|The tank on page 12"), "{}", found["section"]);
+    }
+
+    #[test]
+    fn the_examples_of_a_book_are_counted_by_chapter_as_its_pages_are() {
+        let book = samples("[layout]\nbase = \"Book\"", "");
+        assert_eq!(book["figure"].split('|').next(), Some("Figure 2.1. The tank"));
+        assert_eq!(book["figure"].split('|').nth(1), Some("Figure 2.1"));
+        assert_eq!(book["panel"].split('|').nth(1), Some("Figure 2.1a"));
+        assert_eq!(book["lemma"].split('|').nth(1), Some("Lemma 2.1"));
+        assert_eq!(book["equation"].split('|').next(), Some("(2.1)"));
+        assert!(book["chapter"].starts_with("|Chapter 1|"), "{}", book["chapter"]);
     }
 
     #[test]

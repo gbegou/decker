@@ -15,9 +15,21 @@ use decker_doc::{Document, OperationError, Transaction};
 
 use crate::folder::Folder;
 use crate::open::Selection;
+use crate::saving::SavedText;
 use follow::Follower;
 
 mod follow;
+
+/// The step a script has open (`open/script.rs`): all it does until it ends is one undo.
+#[derive(Debug)]
+pub struct OpenStep {
+    /// The depth of the history when it began.
+    pub mark: usize,
+    /// What it is called in the Edit menu.
+    pub name: String,
+    /// What the file held then, when nothing was unsaved.
+    pub saved: Option<SavedText>,
+}
 
 /// A change to a file beside the document (a bibliography, a picture) that goes with a step: undoing
 /// the step writes `before` in the file, redoing it writes `after`. `None` is "no file".

@@ -54,6 +54,30 @@ fn write_outside(place: &Path, name: &str, text: &str) {
     file.set_modified(later).expect("its time is set");
 }
 
+/// What a script does and takes back leaves the document as it was: nothing is to be saved, unless something was
+/// before, or the script itself saved meanwhile.
+#[test]
+fn a_script_that_fails_leaves_a_saved_document_saved() {
+    let place = folder("Deep water.\n");
+    let mut open = open(place.path());
+    let mut failing = |saves: bool| {
+        open.begin_step("Broken").expect("a step");
+        type_in(&mut open, 0, "Very ");
+        assert!(open.is_modified());
+        if saves {
+            open.save().expect("saved");
+        }
+        open.end_step(false).expect("taken back");
+        assert_eq!(words(&open), "Deep water.");
+        open.is_modified()
+    };
+    assert!(!failing(false));
+    // The file has what the script wrote, and the document has not.
+    assert!(failing(true));
+    // There was work to save before it began: there still is.
+    assert!(failing(false));
+}
+
 #[test]
 fn typing_changes_the_document_and_the_revision_and_saving_writes_the_file() {
     let place = folder("Deep water.\n");
