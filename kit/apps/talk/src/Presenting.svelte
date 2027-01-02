@@ -321,16 +321,18 @@
 {/if}
 
 {#if choosing && slides}
-  <EditionMenu
-    slides
-    find={() => Promise.resolve(slides.editions)}
-    chosen={slides.source.presented ?? "talk"}
-    onchoose={(id) => void presentEdition(id)}
-    isEmpty={(edition) => slides.isEmpty(edition)}
-    x={window.innerWidth / 2 - 100}
-    y={80}
-    onclose={() => (choosing = false)}
-  />
+  <div class="always-dark">
+    <EditionMenu
+      slides
+      find={() => Promise.resolve(slides.editions)}
+      chosen={slides.source.presented ?? "talk"}
+      onchoose={(id) => void presentEdition(id)}
+      isEmpty={(edition) => slides.isEmpty(edition)}
+      x={window.innerWidth / 2 - 100}
+      y={80}
+      onclose={() => (choosing = false)}
+    />
+  </div>
 {/if}
 
 {#if help}

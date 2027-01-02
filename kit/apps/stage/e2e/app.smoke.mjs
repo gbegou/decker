@@ -121,6 +121,18 @@ if (!onAScreen()) {
     const opened = await app.cancelDialog(open, shots && join(shots, "stage-dialog.png"));
     assert.deepEqual(opened, { ok: true, value: null }, "the dialog answers nothing chosen");
 
+    // The web view of Linux can count the title of a group of fields twice: a hole then shows in the group or under it.
+    await menu(app, "Insert", "insertArrow");
+    const holes = await until(
+      () => app.run(`const edge = (one, side) => one.getBoundingClientRect()[side];
+        if (!document.querySelector('[data-group="inspect.line"]')) return null;
+        return [...document.querySelectorAll('[data-element-panel] > fieldset')].map((group) =>
+          Math.max(edge(group.children[1], 'top') - edge(group.children[0], 'bottom'), edge(group, 'bottom') - edge(group.lastElementChild, 'bottom')));`),
+      "the panel of the arrow",
+    );
+    assert.ok(Math.max(...holes) < 16, `no hole in a group of fields: ${holes.join(", ")} pixels`);
+    await menu(app, "Edit", "undo");
+
     await buildPlays(app);
     console.log("ok: a build plays");
     await reuses(app);

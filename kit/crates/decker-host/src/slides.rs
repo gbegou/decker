@@ -98,14 +98,14 @@ impl Host {
                     });
                 return Ok(self.for_width(self.ask_slides(session, question), width));
             }
-            Call::SlidesThumbnail { session, slide, width } => return Ok(self.slides_thumbnail(session, slide, width)),
-            Call::SlidesProposed { session, slide } => (
-                session,
-                Box::new(move |open| match open.proposed_page(&engine, slide) {
+            Call::SlidesFitted { session, slide, width } => return Ok(self.slides_fitted(session, slide, width)),
+            Call::SlidesProposed { session, slide, width } => {
+                let question = Box::new(move |open: &mut OpenPresentation| match open.proposed_page(&engine, slide) {
                     Ok(page) => Reply::SlidesPage(Some(Box::new(page))),
                     Err(why) => Reply::Failed(why),
-                }),
-            ),
+                });
+                return Ok(self.for_width(self.ask_slides(session, question), width));
+            }
             Call::SlidesLayers { session, slide, width } => return Ok(self.slides_layers(session, slide, width)),
             Call::SlidesExportPdf { session, path, pages, choices } => {
                 (session, Box::new(move |open| export_pdf(open, &engine, pages, &choices, &path)))

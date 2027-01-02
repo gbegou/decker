@@ -8,7 +8,11 @@ import type { SlidesCompared } from "../wire/SlidesCompared";
 import type { Version } from "../wire/Version";
 import type { VersionId } from "../wire/VersionId";
 import type { VersionList } from "../wire/VersionList";
+import { pictureWidth } from "../slides/width";
 import { dateLocale } from "../words/language.svelte";
+
+/** How wide a slide compared is at most, in pixels of the page (SlidesCompare.svelte). */
+const COMPARED = 390;
 
 /** The document or the presentation the versions are of. */
 export interface Versioned {
@@ -73,7 +77,7 @@ export class VersionCalls {
     // The comparison goes aside of the other calls, as it is long. One of them is waited for, so
     // that what was typed is in the presentation compared.
     await this.list();
-    const reply = await this.backend.call({ type: "CompareSlides", value: { session: this.of.session, version, later } });
+    const reply = await this.backend.call({ type: "CompareSlides", value: { session: this.of.session, version, later, width: pictureWidth(COMPARED) } });
     if (reply.type === "SlidesCompared") return reply.value;
     throw new CallFailed(reply.type === "Failed" ? reply.value : "no comparison");
   }

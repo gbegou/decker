@@ -184,7 +184,7 @@ fn a_small_view_is_given_small_pictures() {
         let (whole, small) = (asked(kind, None), asked(kind, Some(200)));
         assert!(small > 0 && small + 10_000 < whole, "{kind}: {small} letters of {whole}");
     }
-    let (whole, small) = (asked("SlidesThumbnail", Some(4000)), asked("SlidesThumbnail", Some(200)));
+    let (whole, small) = (asked("SlidesFitted", Some(4000)), asked("SlidesFitted", Some(200)));
     assert!(small > 0 && small + 10_000 < whole, "thumbnail: {small} letters of {whole}");
 
     let pdf = place.path().join("talk.pdf");

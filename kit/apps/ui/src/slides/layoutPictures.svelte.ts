@@ -10,7 +10,13 @@ import type { SampleWords } from "../wire/SampleWords";
 import type { SessionId } from "../wire/SessionId";
 import { say } from "../words/words";
 import { SlideImages } from "./pages";
+import { pictureWidth } from "./width";
 
+/**
+ * How wide the tiles of a list of layouts are, in pixels of the page: both lists (LayoutChoice.svelte,
+ * DesignSorter.svelte) show them about so.
+ */
+const TILE = 150;
 /** How long a layout must be left alone before its picture is drawn again, in milliseconds. */
 const PATIENCE = 250;
 
@@ -54,7 +60,7 @@ export class LayoutPictures {
 
   /** Asks for the pictures of a state, and keeps them unless another state was asked for since. */
   private async ask(key: string): Promise<void> {
-    const reply = await this.backend.call({ type: "LayoutPictures", value: { session: this.session, words: words() } });
+    const reply = await this.backend.call({ type: "LayoutPictures", value: { session: this.session, words: words(), width: pictureWidth(TILE) } });
     if (key !== this.of) return;
     if (reply.type === "LayoutPictures") this.pages = new Map(reply.value.flatMap(({ name, page }) => (page ? [[name, page]] : [])));
     else this.of = null;

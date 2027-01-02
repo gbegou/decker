@@ -1,9 +1,10 @@
-//! The pictures of a page, made small for a small view.
+//! The pictures of a page, brought down to the size a view shows them at.
 //!
 //! A page travels to a window as SVG, with its pictures (photos, plots) inside, whole. The web
 //! view of Linux draws a picture far smaller than it is by taking one pixel here and there: a
 //! line one or two pixels wide, such as the axis of a plot, falls between them and is not
-//! there. So for a small view (a thumbnail, the next slide of a talk) each picture is first
+//! there. A plot is often made for a whole slide and shown at a quarter of it, so this happens on the
+//! canvas and on the screen of a talk as well as in a thumbnail. So each picture is first
 //! brought down to the size it is shown at, each new pixel being the mean of those it covers:
 //! the line becomes paler, and stays.
 //!
@@ -15,9 +16,10 @@ use std::io::Cursor;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use base64::prelude::{Engine as _, BASE64_STANDARD};
+use image::codecs::jpeg::JpegEncoder;
 use image::codecs::png::PngEncoder;
 use image::imageops::{resize, FilterType};
-use image::{DynamicImage, ExtendedColorType, ImageDecoder, ImageEncoder, ImageReader, RgbaImage};
+use image::{DynamicImage, ExtendedColorType, ImageDecoder, ImageEncoder, ImageFormat, ImageReader, RgbaImage};
 use roxmltree::{Attribute, Document, Node};
 use svgtypes::Transform;
 
@@ -25,6 +27,8 @@ use svgtypes::Transform;
 const ROOM: usize = 64_000_000;
 /// The size, in pixels, under which a picture is left as it is: a small table of colors, a QR code.
 pub(crate) const TINY: u32 = 64;
+/// How well a photo is written again, out of 100: what is lost cannot be seen.
+const PHOTO: u8 = 93;
 
 /// Makes the pictures of pages small, and remembers those it made: while a person types beside
 /// a picture, the page changes at every key and the picture does not.
@@ -154,29 +158,44 @@ fn shown_size(image: Node<'_, '_>, scale: f64) -> Option<(u32, u32)> {
 fn smaller(address: &str, (width, height): (u32, u32)) -> Option<String> {
     let (_, data) = address.strip_prefix("data:image/")?.split_once(";base64,")?;
     let bytes = BASE64_STANDARD.decode(data.trim()).ok()?;
-    let mut decoder = ImageReader::new(Cursor::new(bytes)).with_guessed_format().ok()?.into_decoder().ok()?;
+    let reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format().ok()?;
+    // A photo stays a photo: as PNG it would take ten times the room.
+    let is_photo = reader.format() == Some(ImageFormat::Jpeg);
+    let mut decoder = reader.into_decoder().ok()?;
     // The colors of print: what they look like depends on a profile that is not read here.
     if matches!(decoder.original_color_type(), ExtendedColorType::Cmyk8) {
         return None;
     }
     let (profile, orientation) = (decoder.icc_profile().ok().flatten(), decoder.orientation().ok()?);
     let mut picture = DynamicImage::from_decoder(decoder).ok()?;
-    // The way the camera was held: the window reads it in the photo, and could not in the PNG.
+    // The way the camera was held: the window reads it in the photo, and could not in what is
+    // written here.
     picture.apply_orientation(orientation);
     let (wide, high) = (picture.width(), picture.height());
     if wide.min(high) < TINY || (wide <= width && high <= height) {
         return None;
     }
     let small = brought_down(picture, width.min(wide), height.min(high));
-    let mut png = Vec::new();
-    let mut encoder = PngEncoder::new(&mut png);
+    let mut file = Vec::new();
+    let kind = if is_photo {
+        written(JpegEncoder::new_with_quality(&mut file, PHOTO), &small, profile)?;
+        "jpeg"
+    } else {
+        written(PngEncoder::new(&mut file), &small, profile)?;
+        "png"
+    };
+    Some(format!("data:image/{kind};base64,{}", BASE64_STANDARD.encode(file)))
+}
+
+/// Writes a picture, with what its colors mean (`profile`) if it said so; `None` when it cannot
+/// be written.
+fn written(mut encoder: impl ImageEncoder, picture: &DynamicImage, profile: Option<Vec<u8>>) -> Option<()> {
     if let Some(profile) = profile {
-        // What the colors mean, as the picture says. One that cannot be written is left out.
+        // One that cannot be written is left out.
         let _ = encoder.set_icc_profile(profile);
     }
-    let (wide, high, color) = (small.width(), small.height(), small.color());
-    encoder.write_image(small.as_bytes(), wide, high, color.into()).ok()?;
-    Some(format!("data:image/png;base64,{}", BASE64_STANDARD.encode(png)))
+    let (wide, high, color) = (picture.width(), picture.height(), picture.color());
+    encoder.write_image(picture.as_bytes(), wide, high, color.into()).ok()
 }
 
 /// A picture at another size, each pixel the mean of those it covers.

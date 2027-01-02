@@ -87,19 +87,23 @@ impl Host {
     /// given back (`Err`), for the rest of the host to answer.
     pub(crate) fn reuse_call(&self, call: Call) -> Result<Reply, Call> {
         let reply = match call {
-            Call::SlidesOverview { path } => {
+            Call::SlidesOverview { path, width } => {
                 let engine = Arc::clone(&self.engine);
-                self.with_other(&path, |mut other| Reply::SlidesOverview(Box::new(other.open.overview(&engine))))
+                let overview =
+                    |mut other: OtherPresentation| Reply::SlidesOverview(Box::new(other.open.overview(&engine)));
+                self.for_width(self.with_other(&path, overview), width)
             }
             Call::SlidesBring { session, path, slides, formatting } => self.with_other(&path, |other| {
                 self.change_slides(session, move |open| brought(open.bring_slides(&other.open, &slides, formatting)))
             }),
-            Call::CompareSlides { session, version, later } => self.compare_slides(session, &version, later.as_ref()),
-            Call::LayoutPictures { session, words } => {
+            Call::CompareSlides { session, version, later, width } => {
+                self.for_width(self.compare_slides(session, &version, later.as_ref()), width)
+            }
+            Call::LayoutPictures { session, words, width } => {
                 // Only the copy is made on the presentation's thread.
                 let samples = self.ask_slides_later(session, move |open| open.layout_samples(&words));
                 match samples.and_then(|answer| answer.recv().ok()) {
-                    Some(samples) => Reply::LayoutPictures(samples.pictures(&self.engine)),
+                    Some(samples) => self.for_width(Reply::LayoutPictures(samples.pictures(&self.engine)), width),
                     None => Reply::Failed("The presentation was closed.".to_string()),
                 }
             }

@@ -53,6 +53,7 @@ import type { Push } from "../wire/Push";
 import type { UsePlace } from "../wire/UsePlace";
 import { say } from "../words/words";
 import { findElement, findSlide } from "./model";
+import { FittedPages } from "./fittedPages.svelte";
 import { mergeSlidePages } from "./pages";
 import { placePicture } from "./pictures";
 import { EVERYTHING, newEdition, TALK } from "../document/editions.svelte";
@@ -83,6 +84,8 @@ export class OpenPresentation extends SharedFile implements SlideSource {
   slides = $state.raw<SlideId[]>([]);
   /** The page of each slide, once it has arrived. */
   pages = $state.raw<Map<SlideId, PageView>>(new Map());
+  /** Those of the canvas, their pictures as large as it shows them: by slide, or by the name of a layout. */
+  private readonly fitted = new FittedPages<SlideId | string>((of, width) => this.pageFor(typeof of === "string" ? null : of, width));
   /** The page of the layout or the theme being edited, as the session last sent it. */
   designPage = $state.raw<PageView | null>(null);
   /** What is selected and the frames of the slide shown, as the session last said. */
@@ -224,6 +227,12 @@ export class OpenPresentation extends SharedFile implements SlideSource {
     if (this.design !== null) return this.designPage ?? undefined;
     const slide = this.slide;
     return slide === null ? undefined : this.pages.get(slide);
+  }
+
+  /** That page, its pictures as large as a canvas `width` pixels wide shows them. */
+  pageAt(width: number): PageView | undefined {
+    const [page, design] = [this.page, this.design];
+    return page && this.fitted.of(design ? `${design.type}:${design.value}` : (this.slide ?? 0), page, width);
   }
 
   /** The frames of the elements of the slide shown, back to front. */
@@ -500,21 +509,35 @@ export class OpenPresentation extends SharedFile implements SlideSource {
     return Promise.resolve([...editionsOf(this.model)].sort((one, other) => Number(other.id === usual) - Number(one.id === usual)));
   }
 
+  /**
+   * Waits until the session has what was done before. The pictures of slides are asked aside of the
+   * other calls (backend/aside.ts), and would otherwise miss a change still on its way.
+   */
+  private async caughtUp(): Promise<void> {
+    await this.backend.call({ type: "Now", value: { session: this.session } });
+  }
+
   /** The page of a slide at a click, to present it; `null` when there is no such slide. */
   async present(slide: SlideId, click: number, width?: number): Promise<PageView | null> {
+    await this.caughtUp();
     const reply = await this.backend.call({ type: "SlidesPresent", value: { session: this.session, slide, click, width } });
     if (reply.type === "Failed") throw new CallFailed(reply.value);
     return reply.type === "SlidesPage" && reply.value ? reply.value.page : null;
   }
 
-  /** The page of a slide as it is now, its pictures small, for a thumbnail `width` pixels wide. */
-  async thumbnail(slide: SlideId, width: number): Promise<PageView | null> {
-    const reply = await this.backend.call({ type: "SlidesThumbnail", value: { session: this.session, slide, width } });
+  /**
+   * The page of a slide as it is now, for a view `width` pixels wide; `null` for the layout or the
+   * theme being edited.
+   */
+  async pageFor(slide: SlideId | null, width: number): Promise<PageView | null> {
+    const reply = await this.backend.call({ type: "SlidesFitted", value: { session: this.session, slide, width } });
+    if (reply.type === "LayoutPage") return reply.value;
     return reply.type === "SlidesPage" && reply.value ? reply.value.page : null;
   }
 
   /** The layers of a slide with builds, to play them; `null` when it has none. */
   async layers(slide: SlideId, width?: number): Promise<SlideLayers | null> {
+    await this.caughtUp();
     const reply = await this.backend.call({ type: "SlidesLayers", value: { session: this.session, slide, width } });
     if (reply.type === "Failed") throw new CallFailed(reply.value);
     return reply.type === "SlidesLayers" ? reply.value : null;

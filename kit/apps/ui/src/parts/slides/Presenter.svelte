@@ -130,9 +130,9 @@
       <section class="next" aria-label={say("talk.next")}>
         <h2>{talk.frozen ? say("talk.audienceSees") : say("talk.next")}</h2>
         {#if talk.frozen}
-          <div class="box"><TalkScreen name="frozen" small {deck} moment={talk.frozen} strokes={talk.audienceStrokes} /></div>
+          <div class="box"><TalkScreen name="frozen" {deck} moment={talk.frozen} strokes={talk.audienceStrokes} /></div>
         {:else if talk.next}
-          <div class="box"><TalkScreen name="next" small {deck} moment={talk.next} /></div>
+          <div class="box"><TalkScreen name="next" {deck} moment={talk.next} /></div>
         {:else}
           <p class="end" data-end>{say("talk.end")}</p>
         {/if}
@@ -178,7 +178,8 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 4px 16px;
-    min-height: 40px;
+    /* Room for the two lines of `.states`: the slides below do not move when a badge comes. */
+    min-height: 52px;
     box-sizing: border-box;
     padding: 5px 14px;
     background: var(--panel);
@@ -188,7 +189,7 @@
     flex: 1 1 260px;
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 2px 16px;
     min-width: 0;
     /* A long message goes on a second line, never over the buttons. */
     flex-wrap: wrap;

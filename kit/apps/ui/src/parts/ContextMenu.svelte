@@ -19,7 +19,7 @@
     run?: () => void;
     /** Whether the line can be chosen (default: yes). */
     enabled?: boolean;
-    /** Whether a thin rule is drawn above the line. */
+    /** Whether a thin rule is drawn above the line; the first line has none, as there is nothing to part it from. */
     rule?: boolean;
     /** Whether the line shows as ticked (the language now in force). */
     ticked?: boolean;
@@ -111,7 +111,7 @@
     onmousedown={(event) => event.stopPropagation()}
   >
     {#each lines as line, rank (rank)}
-      {#if line.rule}<li class="rule" role="separator"></li>{/if}
+      {#if line.rule && rank > 0}<li class="rule" role="separator"></li>{/if}
       <!-- svelte-ignore a11y_click_events_have_key_events -->
       <li
         role={line.ticked === undefined ? "menuitem" : "menuitemcheckbox"}

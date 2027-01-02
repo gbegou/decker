@@ -89,8 +89,8 @@ The notes are shown with their styles; a formula in them is shown as written, no
 
 **Presenting a PDF.** The host opens a PDF as a session of its own kind
 (`OpenedKind::Pdf`, `decker-host/src/talk.rs`), and gives each page as an SVG picture
-(`PdfPage`, `decker-typeset/src/pdf_pages.rs`; the strip and the next page ask small pictures, see "Small views" in
-[stage.md](stage.md)), like the pages of slides: the windows show
+(`PdfPage`, `decker-typeset/src/pdf_pages.rs`; each view asks pictures of its own size, see "Each view has
+pictures of its own size" in [stage.md](stage.md)), like the pages of slides: the windows show
 both the same way, and nothing of a PDF engine runs in the page. The pages are read and
 drawn by **hayro** and **hayro-svg** (pure Rust, Apache-2.0), already in the build as the
 PDF reader of Typst: no C library, no JavaScript worker, nothing fetched (fonts and CMaps

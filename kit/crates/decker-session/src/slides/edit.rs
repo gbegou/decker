@@ -342,7 +342,7 @@ impl OpenPresentation {
     }
 
     /// The page of the layout or the theme being edited, typeset now; `None` when none is.
-    fn design_page(&self, engine: &Engine) -> Option<PageView> {
+    pub fn design_page(&self, engine: &Engine) -> Option<PageView> {
         let design = self.shown_design()?;
         let (files, options) = self.typesetting();
         let files = files.in_a_hurry();
