@@ -90,21 +90,37 @@
   /** Whether what changes is animated: not when the person asked their system for less motion. */
   const moves = $derived(transitions && !matchMedia("(prefers-reduced-motion: reduce)").matches);
 
-  // What a moment needs is asked whenever it changes. An answer that comes after another
-  // moment, or another width, was asked is dropped. A click of the slide shown in layers asks nothing.
+  // The slide and the click wanted, as numbers: the audience's window gets a new `moment` with each move of
+  // the laser. Followed as an object, it would ask the picture again at each move and drop the answer to the
+  // move before, and the audience would stay on the slide before for as long as the laser moves.
+  const wantedSlide = $derived(moment?.slide ?? null);
+  const wantedClick = $derived(moment?.click ?? 0);
+  /** How many times something was asked, and which of these times what is shown answers. */
+  let lastAsk = 0;
+  let shownAsk = 0;
+
+  // What a moment needs is asked whenever it changes, and when its slide does. An answer is dropped when
+  // another moment, or another width, is wanted by then, and when a later question was answered before it: the
+  // pictures of a slide can come in another order than they were asked, and the older one may be of the slide
+  // before an edit. A click of the slide shown in layers asks nothing.
   $effect(() => {
-    const [asked, width] = [moment, wide];
-    if (!asked || width === 0) return;
+    if (wantedSlide === null || wide === 0) return;
+    const [asked, width] = [{ slide: wantedSlide, click: wantedClick }, wide];
     const of = slide?.id === asked.slide ? slide : null;
+    const ask = ++lastAsk;
     const now = untrack(() => top);
     if (now && of && now.slide === of && now.wide === width && typeof now.drawn !== "string") {
+      shownAsk = ask;
       sheets = [...untrack(() => sheets).slice(0, -1), { ...now, moment: asked }];
       return;
     }
     void drawing(asked, of, width).then((drawn) => {
       if (!drawn) return;
-      if (asked === moment && width === wide) put(asked, of, drawn, width);
-      else giveBack(drawn);
+      const wanted = asked.slide === wantedSlide && asked.click === wantedClick && width === wide;
+      if (wanted && ask > shownAsk) {
+        shownAsk = ask;
+        put(asked, of, drawn, width);
+      } else giveBack(drawn);
     });
   });
 

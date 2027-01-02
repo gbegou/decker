@@ -106,10 +106,7 @@ export class PdfDeck implements Deck {
     return this.part === "Whole" ? whole : { width: whole.width / 2, height: whole.height };
   }
 
-  /**
-   * Every page, once. Derived, so that the same moment is the same object from one reading to
-   * the next: a screen knows by that whether the picture that came is still the one wanted.
-   */
+  /** Every page, once. Derived, so that the list is made once and not at each reading. */
   readonly moments: Moment[] = $derived(pageMoments(this.talk?.layout.pages.length ?? 0));
 
   /** The picture of a page (or the part asked), for a view `width` pixels wide, asked once and kept. */

@@ -197,6 +197,43 @@ export async function until(check, what = "the expected state", patience = 20000
 }
 
 /**
+ * Holds back what the host answers to the windows of a browser context opened from now on: a busy
+ * computer, or a slide with a large photo. Gives the windows in the order they connected, each with
+ * `hold`, a function to replace: it is given a call and its rank among those of its type (from 1),
+ * and may give a promise, which its answer waits for. `change` may change an answer before it goes on.
+ * An answer held does not hold the others, as in the desktop app, where pictures are asked aside.
+ */
+export async function heldWindows(context) {
+  const windows = [];
+  await context.routeWebSocket(/.*/, (route) => {
+    const own = { hold: () => undefined, change: (_call, reply) => reply };
+    windows.push(own);
+    const server = route.connectToServer();
+    /** The calls that wait for their answer, by number, each with its rank. */
+    const calls = new Map();
+    const ranks = new Map();
+    route.onMessage((text) => {
+      const { id, call } = JSON.parse(text);
+      const rank = (ranks.get(call.type) ?? 0) + 1;
+      ranks.set(call.type, rank);
+      calls.set(id, { call, rank, wait: own.hold(call, rank) });
+      server.send(text);
+    });
+    server.onMessage((text) => {
+      const received = JSON.parse(text);
+      const asked = calls.get(received.id);
+      if (!asked) return route.send(text);
+      calls.delete(received.id);
+      const reply = own.change(asked.call, received.reply, asked.rank);
+      const send = () => route.send(JSON.stringify({ ...received, reply }));
+      if (asked.wait) void asked.wait.then(send);
+      else send();
+    });
+  });
+  return windows;
+}
+
+/**
  * A program talking to `decker serve` over its web socket, as a window of decker Stage does:
  * `call` sends a call and gives its answer; `pushes` holds every push heard.
  */

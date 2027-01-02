@@ -70,6 +70,11 @@ inside the folder of a presentation open under that number
 another site makes, and gives parts of a file (`Range`) so a video can be played from
 its middle.
 
+**Pictures that come late.** A screen shows the slide before until the picture of the new one has come
+(`parts/slides/Screen.svelte`). It asks by the slide, the click and the width, never by the moment as an object: the
+audience's window gets a new one with each move of the laser. In the desktop app the pictures do not come in the order
+they were asked, so one older than what is shown is dropped. `talk/e2e/late.test.mjs` holds the answers back to check both.
+
 **The pointer and the ink.** The laser (L tapped, or held while pointing) sends where the
 mouse is on the slide of the presenter's view with the moment (`Presenting.pointer`, in
 thousandths of the slide's width and height, so it lands at the same place on any screen);
